@@ -1,0 +1,53 @@
+# Bygger deb-paketet och publicerar en release. Startas av en tagg (v0.2.0)
+# eller för hand under Actions, och då skapas taggen. Versionen är den i
+# Cargo.toml och texten den i data/releases.
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  release:
+    # Äldsta systemet som paketet ska fungera på
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - name: Versionen
+        id: v
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Taggen är $GITHUB_REF_NAME men Cargo.toml säger $version"
+            exit 1
+          fi
+          test -s "data/releases/$version.md"
+          grep -q "<release version=\"$version\"" data/se.hylla.Hylla.metainfo.xml
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Bibliotek och verktyg
+        run: sudo apt-get update -q && sudo apt-get install -qy libxkbcommon-dev libwayland-dev dpkg-dev ffmpeg poppler-utils
+      - name: Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cargo test --release --locked --workspace
+      - run: tools/deb.sh
+      - name: Provinstallera
+        run: |
+          sudo apt-get install -qy --no-install-recommends ./target/deb/*.deb
+          dpkg -V hylla
+          ! ldd /usr/bin/hylla | grep 'not found'
+      - name: Publicera
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          gh release create "v$VERSION" target/deb/*.deb target/deb/*.sha256 \
+            --target "$GITHUB_SHA" --title "Hylla $VERSION" --notes-file "data/releases/$VERSION.md"

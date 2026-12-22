@@ -107,6 +107,11 @@ install -Dm755 target/release/hylla ~/.local/bin/hylla
 
 `tools/deb.sh` bygger deb-paketet.
 
+En ny release: höj `version` i `Cargo.toml`, lägg till den i metainfo-filen och
+skriv vad som är nytt i `data/releases/<version>.md`. Pusha sedan taggen
+`v<version>`, eller starta flödet *release* under Actions. Det kör testerna,
+bygger deb-paketet, provinstallerar det och publicerar releasen.
+
 Den här raden gör Hylla till standardprogram för mappar:
 
 ```sh
