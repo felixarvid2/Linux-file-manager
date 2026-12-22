@@ -32,7 +32,7 @@ pub enum AgentMessage {
     Input(String),
     Submit,
     Ask(String),
-    /// The question and what goes with it has been made ready.
+    /// What goes with a question, by its number, has been made ready.
     Prepared(u64, Box<Result<Given, String>>),
     Event(u64, Event),
     Stop,
@@ -95,6 +95,9 @@ pub struct Agent {
     texts: bool,
     /// Asked, and what was seen then, once it has been read.
     asked: Option<(String, Option<Given>)>,
+    /// How many there have been: what was read for one that was stopped must
+    /// not go with the next.
+    asks: u64,
     /// What the agent was last told of, and what its answer is about.
     told: Option<String>,
     given: Given,
@@ -120,6 +123,7 @@ impl Agent {
             names: true,
             texts: true,
             asked: None,
+            asks: 0,
             told: None,
             given: Given::default(),
             knows: false,
@@ -156,6 +160,11 @@ impl Agent {
 
     pub fn busy(&self) -> bool {
         self.asked.is_some() || self.status == Status::Working
+    }
+
+    /// Whether question number `ask` is still to be sent.
+    fn awaits(&self, ask: u64) -> bool {
+        self.asks == ask && self.asked.is_some()
     }
 
     fn off(&mut self) {
@@ -321,9 +330,10 @@ impl App {
             a.turn += 1;
             a.status = Status::Connecting;
         }
-        let turn = a.turn;
+        a.asks += 1;
+        let ask = a.asks;
         let seen = if with_names { self.seen_by_agent() } else { Seen { root: config::home(), ..Seen::default() } };
-        blocking(move || ask::prepare(&seen, with_texts, &setup), move |g| say(AgentMessage::Prepared(turn, Box::new(g))))
+        blocking(move || ask::prepare(&seen, with_texts, &setup), move |g| say(AgentMessage::Prepared(ask, Box::new(g))))
     }
 
     pub fn agent_update(&mut self, m: AgentMessage) -> Task {
@@ -340,7 +350,7 @@ impl App {
                 let t = self.ask_agent(q);
                 return Task::batch([t, text_input::focus(input_id())]);
             }
-            AgentMessage::Prepared(turn, g) if turn == a.turn => match *g {
+            AgentMessage::Prepared(ask, g) if a.awaits(ask) => match *g {
                 Ok(g) => {
                     if let Some(Said::You(_, with)) = a.said.iter_mut().rfind(|s| matches!(s, Said::You(..))) {
                         *with = went(&g);
@@ -443,6 +453,8 @@ impl App {
             }
             Event::Failed(why) => {
                 (a.status, a.permission) = (Status::Ready, None);
+                // It may not have got the question: tell it everything again
+                (a.told, a.knows) = (None, false);
                 a.said.push(Said::Problem(why));
             }
             Event::Lost(why) => {
@@ -951,4 +963,21 @@ fn plan_card<'a>(look: Look, i: usize, p: &'a Plan, fate: Fate) -> Element<'a, M
 
 fn col_of(b: button::Button<'_, Message>) -> Element<'_, Message> {
     b.into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_was_read_goes_with_its_own_question() {
+        let mut a = Agent::new();
+        (a.asks, a.asked) = (1, Some(("Ett".into(), None)));
+        assert!(a.awaits(1));
+        // Stopped while the files were being read, and something else asked
+        a.asked = None;
+        assert!(!a.awaits(1));
+        (a.asks, a.asked) = (2, Some(("Två".into(), None)));
+        assert!(!a.awaits(1) && a.awaits(2));
+    }
 }
