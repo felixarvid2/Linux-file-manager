@@ -189,6 +189,10 @@ pub fn body(name: &str) -> Option<&'static str> {
         "hylla:branch" => {
             r#"<path d="M6.500 8.700v6.600M17.500 8.700c0 4.300-11 2.500-11 6.600"/><circle ~ cx="6.500" cy="6" r="2.700"/><circle ~ cx="6.500" cy="18" r="2.700"/><circle ~ cx="17.500" cy="6" r="2.700"/>"#
         }
+        "hylla:agent" => {
+            r#"<path ~ d="M10.500 4.200c.8 4.300 2.500 6 6.800 6.800-4.300.8-6 2.500-6.800 6.800-.8-4.300-2.500-6-6.800-6.800 4.300-.8 6-2.500 6.800-6.800z"/><path d="M18.200 15.700v4.600M15.900 18h4.600M18.700 4v3.200M17.100 5.600h3.200"/>"#
+        }
+        "media-playback-stop-symbolic" => r#"<rect ~ x="6" y="6" width="12" height="12" rx="2.600"/>"#,
         "hylla:dot" => r#"<circle cx="12" cy="12" r="6" fill="currentColor"/>"#,
         _ => return None,
     })

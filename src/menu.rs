@@ -80,6 +80,9 @@ impl App {
             }
             v.extend(sorting(tab.sort.by, tab.sort.descending));
             v.push(Item::Line);
+            if self.agent.here && !self.agent.open {
+                v.push(Item::Cmd(Cmd::Agent));
+            }
             v.push(Item::Check(Cmd::Hidden, self.config.show_hidden));
             if dir {
                 v.extend([Item::Cmd(Cmd::Terminal), Item::Cmd(Cmd::Bookmark), Item::Cmd(Cmd::Properties)]);
@@ -114,6 +117,9 @@ impl App {
         }
         if one.is_some() {
             v.push(Item::Cmd(Cmd::QuickLook));
+        }
+        if self.agent.here && !self.agent.open {
+            v.push(Item::Cmd(Cmd::Agent));
         }
         if !dir && let Some(e) = one {
             v.push(Item::Other {

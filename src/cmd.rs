@@ -69,6 +69,7 @@ pub enum Cmd {
     Restore,
     EmptyTrash,
     Actions,
+    Agent,
     Settings,
     Shortcuts,
 }
@@ -141,9 +142,34 @@ impl Cmd {
             Cmd::Restore => ("Återställ", "Restore", "edit-undo-symbolic", ""),
             Cmd::EmptyTrash => ("Töm papperskorgen…", "Empty the trash…", "user-trash-full-symbolic", ""),
             Cmd::Actions => ("Egna menyval…", "Own menu entries…", "application-x-addon-symbolic", ""),
+            Cmd::Agent => ("Fråga agenten", "Ask the agent", "hylla:agent", "Ctrl+J"),
             Cmd::Settings => ("Inställningar", "Settings", "emblem-system-symbolic", "Ctrl+,"),
             Cmd::Shortcuts => ("Kortkommandon", "Keyboard shortcuts", "input-keyboard-symbolic", "F1"),
         }
+    }
+
+    /// Does nothing with the files that are shown or chosen.
+    pub fn without_files(self) -> bool {
+        use Cmd::*;
+        matches!(
+            self,
+            Back | Forward
+                | Up
+                | Home
+                | Palette
+                | Path
+                | Undo
+                | Redo
+                | NewTab
+                | CloseTab
+                | NextTab
+                | PrevTab
+                | NewWindow
+                | Sidebar
+                | Agent
+                | Settings
+                | Shortcuts
+        )
     }
 
     pub fn label(self) -> &'static str {
@@ -160,8 +186,9 @@ impl Cmd {
     }
 
     /// All of them, in the order the help shows them.
-    pub const ALL: [Cmd; 65] = [
+    pub const ALL: [Cmd; 66] = [
         Cmd::Palette,
+        Cmd::Agent,
         Cmd::Path,
         Cmd::Find,
         Cmd::Filter,
@@ -266,6 +293,7 @@ pub fn for_key(key: &Key, m: Modifiers, split: bool) -> Option<Cmd> {
         },
         Key::Character(c) if ctrl && !alt => match (c.to_lowercase().as_str(), shift) {
             ("k" | "p", false) => Cmd::Palette,
+            ("j", false) => Cmd::Agent,
             ("l", false) => Cmd::Path,
             ("f", false) => Cmd::Find,
             ("n", true) => Cmd::NewFolder,

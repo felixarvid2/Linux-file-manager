@@ -1,5 +1,7 @@
 //! Hylla: a file manager for the COSMIC desktop.
 
+mod acp;
+mod agent;
 mod app;
 mod area;
 mod art;

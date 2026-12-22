@@ -19,8 +19,8 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 use rustix::fs::{CWD, RenameFlags, renameat_with};
 use rustix::io::Errno;
 
-use crate::tr;
 use crate::trashbin::{self, TrashItem};
+use crate::{tags, tr};
 
 /// Shared between the thread doing the work and the progress display.
 #[derive(Debug, Default)]
@@ -70,6 +70,8 @@ pub enum Change {
     Moved(Vec<(PathBuf, PathBuf)>),
     Created(Vec<PathBuf>),
     Trashed(Vec<TrashItem>),
+    /// The tags that files had before.
+    Tagged(Vec<(PathBuf, Vec<String>)>),
     /// In the order they were made.
     Several(Vec<Change>),
 }
@@ -80,6 +82,7 @@ impl Change {
             Change::Moved(v) => v.is_empty(),
             Change::Created(v) => v.is_empty(),
             Change::Trashed(v) => v.is_empty(),
+            Change::Tagged(v) => v.is_empty(),
             Change::Several(v) => v.iter().all(Change::is_empty),
         }
     }
@@ -195,6 +198,20 @@ impl<'a> Worker<'a> {
         self.watch.get_or_insert_with(trashbin::Watch::start);
         trashbin::put(p)?;
         self.replaced.push(p.to_path_buf());
+        Ok(())
+    }
+
+    /// Makes a folder and those it is in, as far as they are missing.
+    fn make_folder(&mut self, p: &Path) -> io::Result<()> {
+        if p.is_dir() {
+            return Ok(());
+        }
+        let first = p.ancestors().take_while(|a| !exists(a)).last().unwrap_or(p).to_path_buf();
+        fs::create_dir_all(p)?;
+        // What is in a new folder comes and goes with it
+        if !self.created.iter().any(|c| first.starts_with(c)) {
+            self.created.push(first);
+        }
         Ok(())
     }
 
@@ -674,6 +691,60 @@ pub fn rename_all(items: &[(PathBuf, String)]) -> Result<Outcome, String> {
     Ok(Outcome { change, errors: vec![], results })
 }
 
+/// Several things at once, undone as one: tags put on, folders made, files put
+/// at exactly the given paths (or beside, if there is something), and files
+/// thrown away.
+pub fn arrange(
+    tagged: &[(PathBuf, String)],
+    folders: &[PathBuf],
+    moves: &[(PathBuf, PathBuf)],
+    trash: &[PathBuf],
+    progress: &Progress,
+) -> Outcome {
+    progress.total.store(moves.iter().map(|m| tree_size(&m.0)).sum::<u64>().max(1), Relaxed);
+    let mut w = Worker::new(progress, OnConflict::KeepBoth);
+    let mut had: Vec<(PathBuf, Vec<String>)> = vec![];
+    for (p, tag) in tagged {
+        let old = tags::read(p);
+        let mut new = old.clone();
+        new.push(tag.clone());
+        match tags::write(p, &new) {
+            Ok(()) if had.iter().any(|h| h.0 == *p) => {}
+            Ok(()) => had.push((p.clone(), old)),
+            Err(e) => w.fail(p, &e),
+        }
+    }
+    for f in folders {
+        if let Err(e) = w.make_folder(f) {
+            w.fail(f, &e);
+        }
+    }
+    for (from, to) in moves {
+        let r = progress.check().and_then(|()| w.make_folder(to.parent().unwrap_or(to))).and_then(|()| w.target(from, to.clone()));
+        let r = r.and_then(|t| match t {
+            Some((to, merge)) => w.move_to(from, &to, merge).map(|()| w.results.push(to)),
+            None => Ok(()),
+        });
+        if let Err(e) = r {
+            w.fail(from, &e);
+        }
+    }
+    for p in trash {
+        if progress.cancelled.load(Relaxed) {
+            break;
+        }
+        if let Err(e) = w.put_in_trash(p) {
+            w.errors.push(format!("{}: {e}", p.file_name().unwrap_or_default().to_string_lossy()));
+        }
+    }
+    let mut out = w.finish();
+    if !had.is_empty() {
+        let rest = out.change.take();
+        out.change = Some(Change::Several([Some(Change::Tagged(had)), rest].into_iter().flatten().collect()));
+    }
+    out
+}
+
 /// Undoes a change. The outcome's own change is the one that redoes it.
 pub fn undo(change: Change, progress: &Progress) -> Outcome {
     match change {
@@ -685,6 +756,19 @@ pub fn undo(change: Change, progress: &Progress) -> Outcome {
             let (paths, errors) = trashbin::restore(items);
             let change = (!paths.is_empty()).then(|| Change::Created(paths.clone()));
             Outcome { change, errors, results: paths }
+        }
+        Change::Tagged(files) => {
+            let mut out = Outcome::default();
+            let mut now = vec![];
+            for (p, tags) in files {
+                let had = tags::read(&p);
+                match tags::write(&p, &tags) {
+                    Ok(()) => now.push((p, had)),
+                    Err(e) => out.errors.push(format!("{}: {}", p.file_name().unwrap_or_default().to_string_lossy(), explain(&e))),
+                }
+            }
+            out.change = (!now.is_empty()).then_some(Change::Tagged(now));
+            out
         }
         Change::Moved(pairs) => {
             // Renames may have swapped names: then the same two steps back
@@ -722,7 +806,7 @@ pub fn undo(change: Change, progress: &Progress) -> Outcome {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use std::sync::MutexGuard;
 
@@ -733,7 +817,7 @@ mod tests {
 
     /// The trash of these tests is in a temporary directory: XDG_DATA_HOME
     /// is one per process, so the tests that use it take turns.
-    fn trash_home() -> MutexGuard<'static, ()> {
+    pub(crate) fn trash_home() -> MutexGuard<'static, ()> {
         static LOCK: Mutex<()> = Mutex::new(());
         static HOME: std::sync::OnceLock<tempfile::TempDir> = std::sync::OnceLock::new();
         let guard = LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);

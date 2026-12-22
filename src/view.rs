@@ -28,6 +28,7 @@ use crate::tab::{FindMode, Location, Tab};
 
 const SIDEBAR: f32 = 236.0;
 const PREVIEW: f32 = 308.0;
+const AGENT: f32 = 372.0;
 /// Below this, only what is most needed is shown.
 pub const NARROW: f32 = 780.0;
 
@@ -199,6 +200,9 @@ impl App {
                 v.push(b(Cmd::Preview, self.config.show_preview));
             }
         }
+        if self.agent.here {
+            v.push(b(Cmd::Agent, self.agent.open));
+        }
         v.push(icon_button(
             look,
             "open-menu-symbolic",
@@ -258,7 +262,7 @@ impl App {
             _ => 86.0,
         };
         // Search, menu and those of the window; split and preview
-        let after = 208.0 + if width >= NARROW { 80.0 } else { 0.0 };
+        let after = 208.0 + if width >= NARROW { 80.0 } else { 0.0 } + if self.agent.here { 40.0 } else { 0.0 };
         let room = (width - before - views - after).max(110.0);
         let width =
             |c: &(Option<&str>, String, Location)| c.1.chars().count().min(28) as f32 * 7.6 + if c.0.is_some() { 58.0 } else { 34.0 };
@@ -323,10 +327,16 @@ impl App {
         if self.config.show_sidebar && !narrow {
             main = main.push(self.sidebar());
         }
-        for i in 0..self.panes.len() {
-            main = main.push(self.pane(i));
+        if self.agent_covers() {
+            main = main.push(self.agent_panel());
+        } else {
+            for i in 0..self.panes.len() {
+                main = main.push(self.pane(i));
+            }
         }
-        if self.panel_seen() {
+        if self.agent.open && !narrow {
+            main = main.push(container(self.agent_panel()).width(AGENT).height(Length::Fill));
+        } else if self.panel_seen() {
             main = main.push(container(self.preview_panel()).width(PREVIEW).height(Length::Fill));
         }
         let mut above = vec![main.height(Length::Fill).into()];

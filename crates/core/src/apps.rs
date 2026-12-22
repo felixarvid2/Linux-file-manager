@@ -245,7 +245,8 @@ pub fn launch(app: &App, files: &[PathBuf]) -> Result<(), String> {
 }
 
 fn terminal() -> Option<Vec<std::ffi::OsString>> {
-    let known = ["cosmic-term", "ghostty", "alacritty", "kitty", "foot", "konsole", "gnome-terminal", "xterm"];
+    // The LFS build's own first
+    let known = ["ai-terminal", "cosmic-term", "ghostty", "alacritty", "kitty", "foot", "konsole", "gnome-terminal", "xterm"];
     let name = known.into_iter().find(|n| in_path(n).is_some())?;
     Some(match name {
         "gnome-terminal" => vec![name.into(), "--".into()],

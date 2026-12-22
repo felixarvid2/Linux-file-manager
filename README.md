@@ -38,6 +38,7 @@ Ctrl+S.
 | Ångra och gör om, även efter papperskorgen | Nautilus | Ctrl+Z |
 | Gå till mapp, fil eller kommando med några bokstäver | Yazi (zoxide), kodredigerare | Ctrl+K |
 | Skriv för att filtrera; sök i undermappar och i innehåll | Dolphin, Nautilus | Ctrl+F |
+| Fråga AI-agenten om det du ser, och få förslag att godkänna | | Ctrl+J |
 | Färgade etiketter, som sparas i filen (`user.xdg.tags`) | Finder, Dolphin | högerklick |
 | Git: gren och ändrade filer | Dolphin | |
 | Egna val i högerklicksmenyn | Thunar, Nemo | |
@@ -54,6 +55,35 @@ Alla kortkommandon visas med F1.
   ingen plats förrän något ändras.
 - Bara *Radera för alltid* och *Töm papperskorgen* går inte att ångra. De frågar
   först.
+
+## Agenten
+
+![Agenten föreslår en ordning i mappen](docs/agenten.png)
+
+På en dator med AI-agenten från [LFS-bygget](https://github.com/felixarvid2/LFS)
+öppnar Ctrl+J en panel där du frågar om det du ser: *Föreslå en ordning i
+mappen*, *Sammanfatta den här*, *Döp om efter innehållet*, *Hitta filmer större
+än 1 GB*. Finns ingen `/etc/ai/agent.toml` syns ingenting av det här.
+
+- **Agenten läser inga filer själv.** Den får det som står under fältet, och
+  bara när du frågar: namn, typ, storlek och datum på det som syns, och texten
+  i de filer du har markerat (högst 12). Båda går att klicka bort. Vid varje
+  fråga står vad som skickades.
+- **Överst står vem som svarar:** en tjänst på nätet eller den här datorn. Har
+  det ändrats sedan sist skickas ingenting förrän du frågar igen.
+- **Det hemliga stannar.** Reglerna i `[privacy]` i `agent.toml` gäller här
+  också: lösenord och nycklar byts mot `[REDACTED]`, och det som står i
+  `never_read` skickas inte ens med namn.
+- **Den ändrar inget.** Ett förslag visas rad för rad, och du väljer vad som
+  ska göras. Den kan bara röra filer den har fått se, skriver aldrig över något
+  och raderar aldrig: det som slängs hamnar i papperskorgen. Ctrl+Z ångrar hela
+  förslaget på en gång.
+- Vill agenten använda ett av sina egna verktyg kan du tillåta det en gång.
+  *Alltid* finns inte här, eftersom texten i en fil kan försöka lura den.
+
+Sökningen förstår samma ord som agenten använder, och du kan skriva dem själv
+i Ctrl+F: `typ:pdf`, `typ:bild,heic`, `efter:2026-06`, `före:2026`,
+`större:5MB`, `mindre:1GB`.
 
 ## Bygga
 

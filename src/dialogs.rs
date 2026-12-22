@@ -487,7 +487,7 @@ impl App {
                 let label = if *busy { tr("Låser upp…", "Unlocking…") } else { tr("Lås upp", "Unlock") };
                 (430.0, c.push(buttons(look, label, false, !*busy)).into())
             }
-            Dialog::Shortcuts => (760.0, shortcuts_view(look, room - 190.0)),
+            Dialog::Shortcuts => (760.0, shortcuts_view(look, room - 190.0, self.agent.here)),
             Dialog::Settings => (520.0, self.settings_view(look, room - 156.0)),
         };
         let card = container(body).padding(24).max_width(width).max_height(room).class(look.floating(look.l));
@@ -1007,8 +1007,9 @@ fn batch_view<'a>(look: Look, rule: &'a Rule, plan: &'a Result<Vec<Line>, String
         .into()
 }
 
-fn shortcuts_view<'a>(look: Look, room: f32) -> Element<'a, Message> {
-    let all: Vec<Cmd> = Cmd::ALL.into_iter().chain([Cmd::Shortcuts]).filter(|c| !c.keys().is_empty()).collect();
+fn shortcuts_view<'a>(look: Look, room: f32, agent: bool) -> Element<'a, Message> {
+    let all: Vec<Cmd> =
+        Cmd::ALL.into_iter().chain([Cmd::Shortcuts]).filter(|c| !c.keys().is_empty() && (agent || *c != Cmd::Agent)).collect();
     let half = all.len().div_ceil(2);
     let part = |v: &[Cmd]| {
         let mut c = column::with_capacity(v.len()).spacing(5).width(Length::Fill);

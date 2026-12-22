@@ -26,6 +26,7 @@ use hylla_core::preview::Preview;
 use hylla_core::trashbin::{self, TrashItem};
 use hylla_core::{Kind, actions, apps, archive, frecency, git, items, preview, search, tags, thumbs, tr, usage};
 
+use crate::agent::{Agent, AgentMessage};
 use crate::area::AreaEvent;
 use crate::cmd::{self, Cmd};
 use crate::data::{Files, Picture};
@@ -125,6 +126,7 @@ pub enum Message {
     FoldersFirst(bool),
     Act(actions::Action),
     Palette(PaletteMessage),
+    Agent(AgentMessage),
     Dialog(DialogMessage),
     Settings(Setting),
     ConfigFile(Config),
@@ -228,6 +230,7 @@ pub struct App {
     pub defaults: apps::Defaults,
     pub actions: Vec<actions::Action>,
     pub overlay: Option<Overlay>,
+    pub agent: Agent,
     /// When what lies on top, and what is said, came up.
     pub opened: Instant,
     pub told: Instant,
@@ -363,6 +366,7 @@ impl Application for App {
             defaults: apps::Defaults::default(),
             actions: vec![],
             overlay: None,
+            agent: Agent::new(),
             dragging: false,
             over_place: None,
             cut: HashSet::new(),
@@ -425,6 +429,7 @@ impl Application for App {
         if !self.jobs.is_empty() || self.panes.iter().any(|p| p.tab().map && p.tab().usage.is_none()) {
             all.push(cosmic::iced::time::every(Duration::from_millis(100)).map(|_| Message::Tick));
         }
+        all.push(self.agent.subscription());
         if self.moving {
             // In step with the screen; and by the clock, should the screen miss
             all.push(window::frames().map(|_| Message::Frame));
@@ -1482,6 +1487,7 @@ impl App {
                 }
             }
             Message::Palette(m) => return self.palette_update(m),
+            Message::Agent(m) => return self.agent_update(m),
             Message::Dialog(m) => return self.dialog_update(m),
             Message::Settings(s) => {
                 match s {
@@ -1838,6 +1844,13 @@ impl App {
         })
     }
 
+    /// Searches for something that was not written in the field, but could be.
+    pub fn find_for(&mut self, root: PathBuf, query: String) -> Task {
+        let t = self.go(Location::Search { root, query: query.clone(), contents: false });
+        self.tab_mut().find = Some(Find { text: query, mode: FindMode::Names });
+        t
+    }
+
     fn step_back_to(&mut self, root: PathBuf) -> Task {
         let tab = self.tab_mut();
         if tab.back.last().is_some_and(|b| b.0.dir() == Some(&*root)) {
@@ -1922,6 +1935,21 @@ impl App {
             }
             _ => {}
         }
+        if self.agent_covers() {
+            // Nothing is done with files that cannot be seen
+            if named == Some(Named::Escape) {
+                self.agent.open = false;
+                return Task::none();
+            }
+            return match (cmd::for_key(key, m, false).filter(|c| c.without_files()), text) {
+                (Some(c), _) => self.run(c),
+                (None, Some(c)) if named.is_none() || space => self.agent.type_on(&c),
+                _ => Task::none(),
+            };
+        }
+        if let Some(c) = text.as_ref().filter(|_| self.agent.about_to_write() && (named.is_none() || space)) {
+            return self.agent.type_on(c);
+        }
         if named == Some(Named::Escape) {
             if self.tab().find.is_some() {
                 return self.close_find();
@@ -1985,7 +2013,7 @@ impl App {
     }
 
     /// Scrolls so that the current file can be seen.
-    fn show_cursor(&mut self, pane: usize) -> Task {
+    pub fn show_cursor(&mut self, pane: usize) -> Task {
         let icon = self.config.icon_size;
         let tab = self.panes[pane].tab_mut();
         let Some(i) = tab.cursor else { return Task::none() };
@@ -2349,6 +2377,7 @@ impl App {
                     self.say(tr("Spara filen och tryck Ctrl+R, så syns menyvalen", "Save the file and press Ctrl+R to see the entries")),
                 ]);
             }
+            Cmd::Agent => return self.toggle_agent(),
             Cmd::Settings => return self.ask(Dialog::Settings),
             Cmd::Shortcuts => return self.ask(Dialog::Shortcuts),
             _ => {}

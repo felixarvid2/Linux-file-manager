@@ -20,7 +20,10 @@ futures = "0.3.34"
 hylla-core = { path = "crates/core" }
 image = { version = "0.25.10", default-features = false }
 notify = "9.0.1"
+serde_json = "1.0.157"
 tokio = { version = "1.55.0", features = ["rt", "sync", "time", "process", "macros"] }
+# To the AI agent of the LFS build, on this computer only: no TLS
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect", "handshake"] }
 zbus = { version = "5", default-features = false, features = ["tokio"] }
 
 # The libcosmic of COSMIC epoch 1.12.0, the same as the other apps in the LFS
@@ -29,7 +32,7 @@ zbus = { version = "5", default-features = false, features = ["tokio"] }
 git = "https://github.com/pop-os/libcosmic"
 rev = "be7937d5c2495d002311709d0e68c3f8f845265a"
 default-features = false
-features = ["advanced-shaping", "dbus-config", "multi-window", "tokio", "wayland", "winit"]
+features = ["advanced-shaping", "dbus-config", "markdown", "multi-window", "tokio", "wayland", "winit"]
 
 [features]
 default = ["wgpu"]

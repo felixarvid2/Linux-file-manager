@@ -21,6 +21,15 @@ pub fn home() -> PathBuf {
     std::env::var_os("HOME").map_or_else(|| "/".into(), PathBuf::from)
 }
 
+/// `~/Bilder` instead of the whole path.
+pub fn short(p: &Path) -> String {
+    match p.strip_prefix(home()) {
+        Ok(r) if r.as_os_str().is_empty() => "~".into(),
+        Ok(r) => format!("~/{}", r.display()),
+        Err(_) => p.display().to_string(),
+    }
+}
+
 pub fn config_home() -> PathBuf {
     base("XDG_CONFIG_HOME", ".config")
 }

@@ -30,6 +30,11 @@ fn hex(b: &[u8]) -> String {
     })
 }
 
+/// A few letters that stand for a text.
+pub fn short(text: &str) -> String {
+    hex(&Md5::digest(text))[..12].to_string()
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

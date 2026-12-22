@@ -3,8 +3,10 @@
 //! so everything can be tested without a display.
 
 pub mod actions;
+pub mod agent;
 pub mod apps;
 pub mod archive;
+pub mod ask;
 pub mod config;
 pub mod drives;
 pub mod entry;
@@ -15,6 +17,7 @@ pub mod i18n;
 pub mod kind;
 pub mod ops;
 pub mod places;
+pub mod plan;
 pub mod preview;
 pub mod rename;
 pub mod search;

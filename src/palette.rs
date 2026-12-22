@@ -1,7 +1,7 @@
 //! One field for everything (Ctrl+K): places often visited, files here and
 //! below, commands, and whole paths with completion.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::time::Duration;
@@ -14,6 +14,7 @@ use cosmic::widget::{Id, button, column, container, row, text_input};
 use hylla_core::entry::{Entry, natural_cmp};
 use hylla_core::{config, fuzzy, search, tr};
 
+use crate::agent::AgentMessage;
 use crate::app::{App, Message, Overlay, Task, blocking};
 use crate::art;
 use crate::cmd::Cmd;
@@ -60,14 +61,7 @@ fn input_id() -> Id {
 
 const SHOWN: usize = 9;
 
-/// `~/Bilder` instead of the whole path.
-pub fn tilde(p: &Path) -> String {
-    match p.strip_prefix(config::home()) {
-        Ok(r) if r.as_os_str().is_empty() => "~".into(),
-        Ok(r) => format!("~/{}", r.display()),
-        Err(_) => p.display().to_string(),
-    }
-}
+pub use hylla_core::config::short as tilde;
 
 fn untilde(s: &str) -> PathBuf {
     match s.strip_prefix('~') {
@@ -189,7 +183,7 @@ impl App {
                 }
             }
         }
-        for c in Cmd::ALL.into_iter().filter(|c| *c != Cmd::Palette) {
+        for c in Cmd::ALL.into_iter().filter(|c| *c != Cmd::Palette && (*c != Cmd::Agent || self.agent.here)) {
             let s = if q.is_empty() { None } else { fuzzy::score(q, c.label()) };
             if let Some(s) = s {
                 scored.push((
@@ -207,7 +201,20 @@ impl App {
         }
         scored.sort_by_key(|(s, _)| -s);
         scored.truncate(40);
-        scored.into_iter().map(|(_, c)| c).collect()
+        let mut v: Vec<Choice> = scored.into_iter().map(|(_, c)| c).collect();
+        if self.agent.here && q.chars().count() > 2 {
+            // First when it reads as a question, else last of those shown
+            let ask = Choice {
+                icon: Sign::Icon(Cmd::Agent.icon()),
+                title: Cmd::Agent.label().into(),
+                more: q.into(),
+                keys: "",
+                message: Message::Agent(AgentMessage::Ask(q.into())),
+                fill: None,
+            };
+            v.insert(if q.ends_with('?') { 0 } else { v.len().min(SHOWN - 1) }, ask);
+        }
+        v
     }
 
     pub fn palette_update(&mut self, m: PaletteMessage) -> Task {
