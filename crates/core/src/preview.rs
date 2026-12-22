@@ -36,6 +36,20 @@ pub struct Preview {
     pub facts: Vec<(&'static str, String)>,
 }
 
+/// Who owns a file, by name when it is known.
+pub fn owner(p: &Path) -> String {
+    use std::os::unix::fs::MetadataExt;
+    let Ok(m) = p.symlink_metadata() else { return String::new() };
+    let name = |file: &str, id: u32| {
+        let text = std::fs::read_to_string(file).unwrap_or_default();
+        text.lines()
+            .map(|l| l.split(':').collect::<Vec<_>>())
+            .find(|f| f.get(2) == Some(&&*id.to_string()))
+            .map_or_else(|| id.to_string(), |f| f[0].to_string())
+    };
+    format!("{} : {}", name("/etc/passwd", m.uid()), name("/etc/group", m.gid()))
+}
+
 /// Slow; not for the UI thread. `dark` chooses the colours of code.
 pub fn load(e: &Entry, dark: bool) -> Preview {
     let mut p = Preview::default();

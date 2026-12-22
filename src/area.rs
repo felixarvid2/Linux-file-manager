@@ -1,9 +1,10 @@
 //! The widget around the files in a view. It turns the mouse into what was
 //! meant: select, open, menu, rubber band, zoom, drag out and drop in. The
-//! items themselves only draw; the geometry says where they are.
+//! items themselves only draw; the geometry says where they are, and only
+//! the ones that can be seen are given.
 
-use cosmic::iced::advanced::widget::{Operation, Tree, tree};
-use cosmic::iced::advanced::{Clipboard, Layout, Shell, Widget, clipboard, layout, mouse, overlay, renderer};
+use cosmic::iced::advanced::widget::{Tree, tree};
+use cosmic::iced::advanced::{Clipboard, Layout, Shell, Widget, clipboard, layout, mouse, renderer};
 use cosmic::iced::clipboard::dnd::{
     DndAction, DndDestinationRectangle, DndEvent, OfferEvent, SourceEvent,
 };
@@ -39,7 +40,9 @@ pub enum AreaEvent {
 }
 
 pub struct Area<'a, Message> {
-    content: Element<'a, Message>,
+    /// The number of each item, and what it looks like.
+    items: Vec<(usize, Element<'a, Message>)>,
+    height: f32,
     geometry: Geometry,
     count: usize,
     /// Different for every area in the window.
@@ -72,14 +75,15 @@ const DRAG_AFTER: f32 = 8.0;
 
 impl<'a, Message> Area<'a, Message> {
     pub fn new(
-        content: impl Into<Element<'a, Message>>,
+        items: Vec<(usize, Element<'a, Message>)>,
         geometry: Geometry,
         count: usize,
         drag_id: u128,
         on: impl Fn(AreaEvent) -> Message + 'a,
     ) -> Self {
         Self {
-            content: content.into(),
+            items,
+            height: geometry.height(count),
             geometry,
             count,
             drag_id,
@@ -98,6 +102,12 @@ impl<'a, Message> Area<'a, Message> {
     ) -> Self {
         self.drag = Some(Box::new(files));
         self.icon = Some(Box::new(icon));
+        self
+    }
+
+    /// Empty space below the items also takes clicks and drops.
+    pub fn min_height(mut self, height: f32) -> Self {
+        self.height = self.height.max(height);
         self
     }
 
@@ -127,7 +137,7 @@ impl<'a, Message> Area<'a, Message> {
 
 impl<Message> Widget<Message, Theme, Renderer> for Area<'_, Message> {
     fn size(&self) -> Size<Length> {
-        self.content.as_widget().size()
+        Size::new(Length::Fill, Length::Fixed(self.height))
     }
 
     fn tag(&self) -> tree::Tag {
@@ -139,19 +149,27 @@ impl<Message> Widget<Message, Theme, Renderer> for Area<'_, Message> {
     }
 
     fn children(&self) -> Vec<Tree> {
-        vec![Tree::new(&self.content)]
+        self.items.iter().map(|(_, e)| Tree::new(e)).collect()
     }
 
     fn diff(&mut self, tree: &mut Tree) {
-        tree.diff_children(std::slice::from_mut(&mut self.content));
+        let mut items: Vec<_> = self.items.iter_mut().map(|(_, e)| e).collect();
+        tree.diff_children(&mut items);
     }
 
     fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) -> layout::Node {
-        self.content.as_widget_mut().layout(&mut tree.children[0], renderer, limits)
-    }
-
-    fn operate(&mut self, tree: &mut Tree, layout: Layout<'_>, renderer: &Renderer, op: &mut dyn Operation) {
-        self.content.as_widget_mut().operate(&mut tree.children[0], layout, renderer, op);
+        let children = self
+            .items
+            .iter_mut()
+            .zip(&mut tree.children)
+            .map(|((i, e), tree)| {
+                let r = self.geometry.rect(*i);
+                e.as_widget_mut()
+                    .layout(tree, renderer, &layout::Limits::new(Size::ZERO, r.size()))
+                    .move_to(r.position())
+            })
+            .collect();
+        layout::Node::with_children(Size::new(limits.max().width, self.height), children)
     }
 
     #[allow(clippy::too_many_lines)]
@@ -161,21 +179,11 @@ impl<Message> Widget<Message, Theme, Renderer> for Area<'_, Message> {
         event: &Event,
         layout: Layout<'_>,
         cursor: mouse::Cursor,
-        renderer: &Renderer,
+        _renderer: &Renderer,
         clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
-        self.content.as_widget_mut().update(
-            &mut tree.children[0],
-            event,
-            layout,
-            cursor,
-            renderer,
-            clipboard,
-            shell,
-            viewport,
-        );
         let state = tree.state.downcast_mut::<State>();
         let bounds = layout.bounds();
         let seen = bounds.intersection(viewport).unwrap_or_default();
@@ -330,15 +338,12 @@ impl<Message> Widget<Message, Theme, Renderer> for Area<'_, Message> {
     fn mouse_interaction(
         &self,
         tree: &Tree,
-        layout: Layout<'_>,
-        cursor: mouse::Cursor,
-        viewport: &Rectangle,
-        renderer: &Renderer,
+        _layout: Layout<'_>,
+        _cursor: mouse::Cursor,
+        _viewport: &Rectangle,
+        _renderer: &Renderer,
     ) -> mouse::Interaction {
-        if tree.state.downcast_ref::<State>().dragging {
-            return mouse::Interaction::Grabbing;
-        }
-        self.content.as_widget().mouse_interaction(&tree.children[0], layout, cursor, viewport, renderer)
+        if tree.state.downcast_ref::<State>().dragging { mouse::Interaction::Grabbing } else { mouse::Interaction::None }
     }
 
     fn draw(
@@ -352,7 +357,11 @@ impl<Message> Widget<Message, Theme, Renderer> for Area<'_, Message> {
         viewport: &Rectangle,
     ) {
         use cosmic::iced::advanced::Renderer as _;
-        self.content.as_widget().draw(&tree.children[0], renderer, theme, style, layout, cursor, viewport);
+        for (((_, e), tree), layout) in self.items.iter().zip(&tree.children).zip(layout.children()) {
+            if layout.bounds().intersection(viewport).is_some() {
+                e.as_widget().draw(tree, renderer, theme, style, layout, cursor, viewport);
+            }
+        }
         if let Some(band) = tree.state.downcast_ref::<State>().band {
             let b = layout.bounds();
             let Some(bounds) = (band + Vector::new(b.x, b.y)).intersection(viewport) else { return };
@@ -367,17 +376,6 @@ impl<Message> Widget<Message, Theme, Renderer> for Area<'_, Message> {
                 );
             });
         }
-    }
-
-    fn overlay<'b>(
-        &'b mut self,
-        tree: &'b mut Tree,
-        layout: Layout<'b>,
-        renderer: &Renderer,
-        viewport: &Rectangle,
-        translation: Vector,
-    ) -> Option<overlay::Element<'b, Message, Theme, Renderer>> {
-        self.content.as_widget_mut().overlay(&mut tree.children[0], layout, renderer, viewport, translation)
     }
 
     fn drag_destinations(

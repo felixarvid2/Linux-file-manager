@@ -44,3 +44,21 @@ impl TryFrom<(Vec<u8>, String)> for Files {
         uri::parse(&mime, &data).map(|(paths, cut)| Self { paths, cut }).ok_or(())
     }
 }
+
+/// A picture on the clipboard, from a screenshot for example.
+#[derive(Debug, Clone)]
+pub struct Picture(pub Vec<u8>);
+
+impl AllowedMimeTypes for Picture {
+    fn allowed() -> Cow<'static, [String]> {
+        Cow::Owned(vec!["image/png".into()])
+    }
+}
+
+impl TryFrom<(Vec<u8>, String)> for Picture {
+    type Error = ();
+
+    fn try_from((data, _): (Vec<u8>, String)) -> Result<Self, ()> {
+        data.starts_with(b"\x89PNG").then_some(Self(data)).ok_or(())
+    }
+}

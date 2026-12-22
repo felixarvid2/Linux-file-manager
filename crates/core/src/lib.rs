@@ -18,6 +18,7 @@ pub mod places;
 pub mod preview;
 pub mod rename;
 pub mod search;
+pub mod sums;
 pub mod tags;
 pub mod thumbs;
 pub mod trashbin;
@@ -25,5 +26,5 @@ pub mod uri;
 pub mod usage;
 
 pub use entry::Entry;
-pub use i18n::{sv, tr};
-pub use kind::Kind;
+pub use i18n::{items, sv, tr};
+pub use kind::{Kind, mime};

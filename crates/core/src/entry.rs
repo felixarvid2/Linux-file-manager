@@ -279,6 +279,11 @@ fn zoned(t: SystemTime, tz: jiff::tz::TimeZone) -> Option<jiff::Zoned> {
     Some(jiff::Timestamp::from_second(i64::try_from(d.as_secs()).ok()?).ok()?.to_zoned(tz))
 }
 
+/// For a greeting that fits the time of day.
+pub fn hour_now() -> i8 {
+    jiff::Zoned::now().hour()
+}
+
 /// rwxr-xr-x
 pub fn permissions(mode: u32) -> String {
     (0..9)

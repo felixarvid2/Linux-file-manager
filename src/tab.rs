@@ -148,7 +148,8 @@ impl Tab {
         self.drop = None;
         self.error = None;
         self.usage = None;
-        self.map = false;
+        // Going deeper in the map of what takes up space stays in the map
+        self.map = self.map && self.location.dir().is_some();
         self.scroll = 0.0;
         self.loading = self.location != Location::Home;
         if !matches!(self.location, Location::Search { .. }) {
@@ -216,7 +217,7 @@ impl Tab {
         match self.view {
             View::Grid => Geometry::grid(size.width, f32::from(icon)),
             View::List => Geometry::list(size.width, ROW),
-            View::Columns => Geometry::list(size.width, COLUMN_ROW),
+            View::Columns => Geometry::list(self.column_width(), COLUMN_ROW),
         }
     }
 
@@ -314,11 +315,21 @@ impl Tab {
         }
     }
 
+    fn column_room(&self) -> usize {
+        ((self.size.get().width / 230.0) as usize).clamp(1, 5)
+    }
+
+    pub fn column_width(&self) -> f32 {
+        let above = self.location.dir().map_or(0, |d| d.ancestors().count() - 1);
+        let room = self.column_room();
+        self.size.get().width / (above.min(room.saturating_sub(2)) + 1 + usize::from(room > 1)) as f32
+    }
+
     /// The folders shown as columns to the left of the current one, as many
     /// as there is room for, and the one to the right.
     pub fn column_dirs(&self) -> (Vec<PathBuf>, Option<PathBuf>) {
         let Some(dir) = self.location.dir() else { return Default::default() };
-        let room = ((self.size.get().width / 250.0) as usize).clamp(1, 5);
+        let room = self.column_room();
         let next = match self.selection()[..] {
             [one] if one.is_dir() && room > 1 => Some(one.path.clone()),
             _ => None,

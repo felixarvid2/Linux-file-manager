@@ -133,6 +133,29 @@ fn glyph_kind(kind: Kind) -> &'static str {
     }
 }
 
+/// The small signs of the interface that no icon theme has, drawn on 16 × 16.
+/// The rest come from the icon theme, so that they match the desktop.
+pub fn icon(name: &'static str, size: u16) -> cosmic::widget::icon::Icon {
+    let Some(own) = name.strip_prefix("hylla:") else {
+        return cosmic::widget::icon::from_name(name).size(size).icon();
+    };
+    let body = match own {
+        "grid" => r#"<rect x="2" y="2" width="5" height="5" rx="1.300"/><rect x="9" y="2" width="5" height="5" rx="1.300"/><rect x="2" y="9" width="5" height="5" rx="1.300"/><rect x="9" y="9" width="5" height="5" rx="1.300"/>"#,
+        "list" => r#"<rect x="2" y="2.500" width="2.500" height="2.500" rx=".8"/><rect x="6.500" y="3" width="7.500" height="1.500" rx=".75"/><rect x="2" y="6.750" width="2.500" height="2.500" rx=".8"/><rect x="6.500" y="7.250" width="7.500" height="1.500" rx=".75"/><rect x="2" y="11" width="2.500" height="2.500" rx=".8"/><rect x="6.500" y="11.500" width="7.500" height="1.500" rx=".75"/>"#,
+        "columns" => r#"<rect x="1.500" y="2.500" width="3.500" height="11" rx="1.200"/><rect x="6.250" y="2.500" width="3.500" height="11" rx="1.200"/><rect x="11" y="2.500" width="3.500" height="11" rx="1.200" fill-opacity=".5"/>"#,
+        "map" => r#"<rect x="2" y="2" width="7" height="12" rx="1.300"/><rect x="10.200" y="2" width="3.800" height="7" rx="1.200"/><rect x="10.200" y="10.200" width="3.800" height="3.800" rx="1.200" fill-opacity=".5"/>"#,
+        "split" => r#"<path fill-rule="evenodd" d="M3.500 2.500h9A1.500 1.500 0 0 1 14 4v8a1.500 1.500 0 0 1-1.500 1.500h-9A1.500 1.500 0 0 1 2 12V4a1.500 1.500 0 0 1 1.500-1.500zM3.500 4v8h3.750V4zM8.750 4v8h3.750V4z"/>"#,
+        "preview" => r#"<path fill-rule="evenodd" d="M3.500 2.500h9A1.500 1.500 0 0 1 14 4v8a1.500 1.500 0 0 1-1.500 1.500h-9A1.500 1.500 0 0 1 2 12V4a1.500 1.500 0 0 1 1.500-1.500zM3.500 4v8h5V4z"/>"#,
+        "sidebar" => r#"<path fill-rule="evenodd" d="M3.500 2.500h9A1.500 1.500 0 0 1 14 4v8a1.500 1.500 0 0 1-1.500 1.500h-9A1.500 1.500 0 0 1 2 12V4a1.500 1.500 0 0 1 1.500-1.500zM7 4v8h5.500V4z"/>"#,
+        "shelf" => r#"<rect x="1.500" y="11.500" width="13" height="1.700" rx=".85"/><rect x="3" y="3" width="2.600" height="7.300" rx=".8"/><rect x="6.600" y="4.500" width="2.600" height="5.800" rx=".8"/><rect x="10.300" y="3.300" width="2.500" height="7" rx=".8" fill-opacity=".5"/>"#,
+        "branch" => r#"<path fill="none" stroke="currentColor" stroke-width="1.500" d="M4.500 5.500v5M11.500 5.500c0 3-7 2-7 5"/><circle cx="4.500" cy="3.700" r="1.900"/><circle cx="4.500" cy="12.300" r="1.900"/><circle cx="11.500" cy="3.700" r="1.900"/>"#,
+        "dot" => r#"<circle cx="8" cy="8" r="4.500"/>"#,
+        _ => "",
+    };
+    let svg = format!(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor">{body}</svg>"#);
+    cosmic::widget::icon::icon(cosmic::widget::icon::from_svg_bytes(svg.into_bytes()).symbolic(true)).size(size)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

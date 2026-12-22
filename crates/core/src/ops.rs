@@ -389,7 +389,8 @@ impl<'a> Worker<'a> {
     }
 }
 
-fn explain(e: &io::Error) -> String {
+/// Why it did not work, in words.
+pub fn explain(e: &io::Error) -> String {
     match e.kind() {
         io::ErrorKind::PermissionDenied => tr("åtkomst nekad", "permission denied").into(),
         io::ErrorKind::AlreadyExists => tr("finns redan", "already exists").into(),
@@ -588,6 +589,19 @@ pub fn new_file(dir: &Path, name: &str) -> Result<Outcome, String> {
     let p = dir.join(name);
     OpenOptions::new().write(true).create_new(true).open(&p).map_err(|e| explain(&e))?;
     Ok(Outcome { change: Some(Change::Created(vec![p.clone()])), errors: vec![], results: vec![p] })
+}
+
+/// A new file with the contents of a template, but not its permissions or age.
+pub fn from_template(template: &Path, dir: &Path, name: &str) -> Result<Outcome, String> {
+    let mut from = File::open(template).map_err(|e| explain(&e))?;
+    let made = new_file(dir, name)?;
+    let to = &made.results[0];
+    let r = OpenOptions::new().write(true).open(to).and_then(|mut f| io::copy(&mut from, &mut f));
+    if let Err(e) = r {
+        let _ = fs::remove_file(to);
+        return Err(explain(&e));
+    }
+    Ok(made)
 }
 
 /// A new folder with the files moved into it.

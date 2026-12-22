@@ -51,7 +51,7 @@ impl Geometry {
                 *cell,
             ),
             Geometry::List { row, width, pad } => Rectangle::new(
-                Point::new(*pad, i as f32 * row),
+                Point::new(*pad, pad + i as f32 * row),
                 Size::new((width - 2.0 * pad).max(1.0), *row),
             ),
             Geometry::Free(v) => v.get(i).copied().unwrap_or_default(),
@@ -66,7 +66,7 @@ impl Geometry {
                 let r = self.rect(count - 1);
                 r.y + r.height + pad
             }
-            Geometry::List { row, .. } => count as f32 * row + 8.0,
+            Geometry::List { row, pad, .. } => count as f32 * row + 2.0 * pad,
             Geometry::Free(v) => v.iter().map(|r| r.y + r.height).fold(0.0, f32::max),
         }
     }
@@ -83,11 +83,11 @@ impl Geometry {
                 }
                 ((p.y - pad) / (cell.height + gap)) as usize * cols + col
             }
-            Geometry::List { row, .. } => {
-                if p.y < 0.0 {
+            Geometry::List { row, pad, .. } => {
+                if p.y < *pad {
                     return None;
                 }
-                (p.y / row) as usize
+                ((p.y - pad) / row) as usize
             }
             Geometry::Free(v) => return v.iter().take(count).position(|r| r.contains(p)),
         };
@@ -99,7 +99,7 @@ impl Geometry {
     pub fn visible(&self, top: f32, height: f32, count: usize) -> Range<usize> {
         let (step, cols, pad) = match self {
             Geometry::Grid { cols, cell, gap, pad } => (cell.height + gap, *cols, *pad),
-            Geometry::List { row, .. } => (*row, 1, 0.0),
+            Geometry::List { row, pad, .. } => (*row, 1, *pad),
             Geometry::Free(_) => return 0..count,
         };
         let first = (((top - pad) / step).floor().max(0.0) as usize).saturating_sub(1);
@@ -200,7 +200,7 @@ mod tests {
     #[test]
     fn rubber_band() {
         let g = Geometry::list(500.0, 36.0);
-        let band = Rectangle::new(Point::new(20.0, 40.0), Size::new(5.0, 40.0));
+        let band = Rectangle::new(Point::new(20.0, 48.0), Size::new(5.0, 40.0));
         assert_eq!(g.inside(band, 100), [1, 2]);
         assert_eq!(g.inside(band, 2), [1]);
     }

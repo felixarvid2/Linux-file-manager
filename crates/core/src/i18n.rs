@@ -13,7 +13,7 @@ pub fn sv() -> bool {
     })
 }
 
-pub fn tr(swedish: &'static str, english: &'static str) -> &'static str {
+pub fn tr<'a>(swedish: &'a str, english: &'a str) -> &'a str {
     if sv() { swedish } else { english }
 }
 
