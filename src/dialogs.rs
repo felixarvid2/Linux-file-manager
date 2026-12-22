@@ -20,7 +20,7 @@ use crate::art;
 use crate::cmd::Cmd;
 use crate::menu::app_icon;
 use crate::palette::tilde;
-use crate::style::{Look, gap, line, mix, small};
+use crate::style::{Look, gap, line, mix, scroll, small};
 use crate::tab::Location;
 use crate::udisks::{self, Volume};
 use crate::view::dot;
@@ -401,10 +401,11 @@ impl App {
 
     pub fn dialog_view<'a>(&'a self, d: &'a Dialog) -> Element<'a, Message> {
         let look = Look::now();
+        let room = self.dialog_room();
         let (width, body): (f32, Element<'a, Message>) = match d {
             Dialog::Name { what, text, error, template } => (430.0, self.name_view(look, what, text, error.as_deref(), template.as_ref())),
             Dialog::Batch { rule, plan, .. } => (680.0, batch_view(look, rule, plan)),
-            Dialog::Conflict { dest, moving, taken, .. } => (480.0, self.conflict_view(look, dest, *moving, taken)),
+            Dialog::Conflict { dest, moving, taken, .. } => (580.0, self.conflict_view(look, dest, *moving, taken)),
             Dialog::Trash(v) => (
                 430.0,
                 question(
@@ -486,10 +487,9 @@ impl App {
                 let label = if *busy { tr("Låser upp…", "Unlocking…") } else { tr("Lås upp", "Unlock") };
                 (430.0, c.push(buttons(look, label, false, !*busy)).into())
             }
-            Dialog::Shortcuts => (760.0, shortcuts_view(look)),
-            Dialog::Settings => (520.0, self.settings_view(look)),
+            Dialog::Shortcuts => (760.0, shortcuts_view(look, room - 190.0)),
+            Dialog::Settings => (520.0, self.settings_view(look, room - 156.0)),
         };
-        let room = (self.content.get().height - 40.0).max(200.0);
         let card = container(body).padding(24).max_width(width).max_height(room).class(look.floating(look.l));
         // A press on the card itself must not reach what is behind
         container(cosmic::iced::widget::opaque(card)).center(Length::Fill).padding(16).into()
@@ -606,6 +606,12 @@ impl App {
     }
 
     #[allow(clippy::too_many_lines)]
+    /// What the window leaves for a dialog; the lists in the taller ones
+    /// give way.
+    fn dialog_room(&self) -> f32 {
+        (self.content.get().height - 40.0).max(260.0)
+    }
+
     fn properties_view<'a>(
         &'a self,
         look: Look,
@@ -712,7 +718,7 @@ impl App {
             Some(say(DialogMessage::Close)),
         ));
         column::with_capacity(2)
-            .push(widget::scrollable(container(c).padding([0, 14, 0, 0])).height(Length::Shrink))
+            .push(container(scroll(container(c).padding([0, 14, 0, 0])).height(Length::Shrink)).max_height(self.dialog_room() - 106.0))
             .push(done)
             .spacing(16)
             .into()
@@ -760,7 +766,7 @@ impl App {
         column::with_capacity(5)
             .push(title(head))
             .push(input(tr("Sök program", "Search programs"), query, DialogMessage::Text).id(field()))
-            .push(widget::scrollable(list).height(300.0))
+            .push(scroll(list).height(300.0))
             .push(
                 row::with_capacity(2)
                     .push(text::body(tr(&format!("Alltid för {mime}"), &format!("Always for {mime}")).to_string()).width(Length::Fill))
@@ -776,7 +782,7 @@ impl App {
             .into()
     }
 
-    fn settings_view(&self, look: Look) -> Element<'_, Message> {
+    fn settings_view(&self, look: Look, room: f32) -> Element<'_, Message> {
         let c = &self.config;
         let set = |head: &'static str, more: &'static str, on: bool, s: fn(bool) -> Setting| {
             row::with_capacity(2)
@@ -829,7 +835,7 @@ impl App {
             .spacing(16);
         column::with_capacity(3)
             .push(title(tr("Inställningar", "Settings").to_string()))
-            .push(widget::scrollable(container(v).padding([0, 14, 0, 0])).height(Length::Shrink))
+            .push(container(scroll(container(v).padding([0, 14, 0, 0])).height(Length::Shrink)).max_height(room))
             .push(row::with_capacity(2).push(widget::space().width(Length::Fill)).push(strong(
                 look,
                 tr("Klar", "Done"),
@@ -988,7 +994,7 @@ fn batch_view<'a>(look: Look, rule: &'a Rule, plan: &'a Result<Vec<Line>, String
                         .align_y(Vertical::Center),
                 );
             }
-            widget::scrollable(c).into()
+            scroll(c).into()
         }
     };
     let head = plan.as_ref().map_or(0, Vec::len);
@@ -1001,7 +1007,7 @@ fn batch_view<'a>(look: Look, rule: &'a Rule, plan: &'a Result<Vec<Line>, String
         .into()
 }
 
-fn shortcuts_view<'a>(look: Look) -> Element<'a, Message> {
+fn shortcuts_view<'a>(look: Look, room: f32) -> Element<'a, Message> {
     let all: Vec<Cmd> = Cmd::ALL.into_iter().chain([Cmd::Shortcuts]).filter(|c| !c.keys().is_empty()).collect();
     let half = all.len().div_ceil(2);
     let part = |v: &[Cmd]| {
@@ -1025,8 +1031,11 @@ fn shortcuts_view<'a>(look: Look) -> Element<'a, Message> {
     column::with_capacity(4)
         .push(title(Cmd::Shortcuts.label().to_string()))
         .push(
-            widget::scrollable(row::with_capacity(2).push(part(&all[..half])).push(part(&all[half..])).spacing(32).padding([0, 14, 0, 0]))
-                .height(Length::Shrink),
+            container(
+                scroll(row::with_capacity(2).push(part(&all[..half])).push(part(&all[half..])).spacing(32).padding([0, 14, 0, 0]))
+                    .height(Length::Shrink),
+            )
+            .max_height(room),
         )
         .push(small(more).class(cosmic::theme::Text::Color(look.dim)))
         .push(row::with_capacity(2).push(widget::space().width(Length::Fill)).push(strong(

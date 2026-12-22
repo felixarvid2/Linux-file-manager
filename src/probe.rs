@@ -14,6 +14,7 @@ pub struct Probe<'a, Message> {
     resized: Option<Message>,
     right: Option<Box<dyn Fn(Point) -> Message + 'a>>,
     middle: Option<Message>,
+    moved: Vector,
 }
 
 #[derive(Default)]
@@ -23,7 +24,7 @@ struct State {
 }
 
 pub fn probe<'a, Message>(content: impl Into<Element<'a, Message>>) -> Probe<'a, Message> {
-    Probe { content: content.into(), place: None, resized: None, right: None, middle: None }
+    Probe { content: content.into(), place: None, resized: None, right: None, middle: None, moved: Vector::ZERO }
 }
 
 impl<'a, Message> Probe<'a, Message> {
@@ -41,6 +42,12 @@ impl<'a, Message> Probe<'a, Message> {
 
     pub fn right(mut self, f: impl Fn(Point) -> Message + 'a) -> Self {
         self.right = Some(Box::new(f));
+        self
+    }
+
+    /// Drawn a bit away from where it is, while it is on its way there.
+    pub fn moved(mut self, by: Vector) -> Self {
+        self.moved = by;
         self
     }
 
@@ -146,7 +153,14 @@ impl<Message: Clone> Widget<Message, Theme, Renderer> for Probe<'_, Message> {
         if let Some(cell) = self.place {
             cell.set(layout.bounds());
         }
-        self.content.as_widget().draw(&tree.children[0], renderer, theme, style, inner(layout), cursor, viewport);
+        let content = self.content.as_widget();
+        if self.moved == Vector::ZERO {
+            content.draw(&tree.children[0], renderer, theme, style, inner(layout), cursor, viewport);
+        } else {
+            use cosmic::iced::advanced::Renderer as _;
+            let seen = *viewport - self.moved;
+            renderer.with_translation(self.moved, |r| content.draw(&tree.children[0], r, theme, style, inner(layout), cursor, &seen));
+        }
     }
 
     fn overlay<'b>(

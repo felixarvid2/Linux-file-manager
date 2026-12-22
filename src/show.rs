@@ -3,8 +3,8 @@
 use cosmic::Element;
 use cosmic::iced::advanced::text::Wrapping;
 use cosmic::iced::alignment::{Horizontal, Vertical};
-use cosmic::iced::widget::{image, responsive};
-use cosmic::iced::{ContentFit, Length};
+use cosmic::iced::widget::{image, responsive, stack};
+use cosmic::iced::{Color, ContentFit, Length, Size};
 use cosmic::widget::{self, button, column, container, row, text};
 use hylla_core::entry::{Entry, full_time, human_size, human_time};
 use hylla_core::places::Role;
@@ -17,9 +17,9 @@ use crate::cmd::Cmd;
 use crate::dialogs::{facts_view, tags_view};
 use crate::palette::tilde;
 use crate::pictures::Pixels;
-use crate::style::{Look, alpha, gap, icon_button, line, rgb, small};
+use crate::style::{Look, alpha, gap, icon_button, line, mix, rgb, scroll, small};
 use crate::tab::Location;
-use crate::view::{drive_icon, meter};
+use crate::view::drive_icon;
 
 /// A page of text with its colours.
 fn page<'a>(lines: &'a [Vec<([u8; 3], String)>], more: bool, size: f32, max: usize) -> Element<'a, Message> {
@@ -56,9 +56,21 @@ fn listing<'a>(look: Look, v: &'a [(String, u64)], more: bool, max: usize) -> El
     c.into()
 }
 
-fn whole<'a>(p: &Pixels, w: f32, h: f32, radius: f32) -> Element<'a, Message> {
+fn whole<'a>(p: &Pixels, w: f32, h: f32) -> Element<'a, Message> {
     let (w, h) = p.fit(w, h);
-    image(p.handle.clone()).width(w).height(h).content_fit(ContentFit::Fill).border_radius([radius; 4]).into()
+    image(p.handle.clone()).width(w).height(h).content_fit(ContentFit::Fill).into()
+}
+
+/// What quick look shows of a picture, and how large.
+fn quick_picture(s: &Shown, room: Size) -> Option<(&Pixels, (f32, f32))> {
+    if let Some(p) = &s.large {
+        return Some((p, p.fit(room.width, room.height)));
+    }
+    // As large as it will be when all of it has been read
+    if let Some(p) = &s.rough {
+        return Some((p, p.fill(room.width, room.height)));
+    }
+    s.picture.as_ref().map(|p| (p, p.fit(room.width, room.height)))
 }
 
 impl App {
@@ -134,21 +146,17 @@ impl App {
             }
             _ => gap(1.0, 1.0),
         };
-        container(
-            widget::scrollable(container(body).padding([4, 18, 18, 18]))
-                .height(Length::Fill)
-                .class(cosmic::theme::iced::Scrollable::Minimal),
-        )
-        .height(Length::Fill)
-        .width(Length::Fill)
-        .class(look.plate(look.card, look.l))
-        .into()
+        container(scroll(container(body).padding([4, 18, 18, 18])).height(Length::Fill))
+            .height(Length::Fill)
+            .width(Length::Fill)
+            .class(look.plate(look.card, look.l))
+            .into()
     }
 
     fn about<'a>(&'a self, look: Look, s: &'a Shown) -> Element<'a, Message> {
         let e = &s.entry;
         let head: Element<'a, Message> = match &s.picture {
-            Some(p) => whole(p, 268.0, 260.0, look.s),
+            Some(p) => whole(p, 268.0, 260.0),
             None => self.entry_icon(e, 128.0, false),
         };
         let mut facts = vec![(tr("Typ", "Type"), e.kind.label().to_string())];
@@ -175,6 +183,19 @@ impl App {
             .spacing(10);
         if let Some(t) = tags_view(look, e) {
             c = c.push(container(t).center_x(Length::Fill));
+        }
+        if thrown.is_none() {
+            // What is done most, close at hand
+            let [rest, over, down] = look.raised();
+            let mut r = row::with_capacity(5).spacing(8);
+            for a in [Cmd::Open, Cmd::QuickLook, Cmd::Shelve, Cmd::Rename, Cmd::Trash] {
+                let b = button::custom(container(art::icon(a.icon(), 18)).center(22.0))
+                    .padding(9)
+                    .class(look.colored(rest, over, down, look.text, 20.0))
+                    .on_press(Message::Do(a));
+                r = r.push(widget::tooltip(b, text::caption(a.label()), widget::tooltip::Position::Bottom));
+            }
+            c = c.push(container(r).center_x(Length::Fill).padding([2, 0, 6, 0]));
         }
         c = c.push(facts_view(look, facts));
         let body: Option<Element<'a, Message>> = match s.preview.as_ref().map(|p| &p.body) {
@@ -214,17 +235,17 @@ impl App {
             .spacing(12)
             .align_y(Vertical::Center);
         let body = responsive(move |size| {
-            if let Some(p) = s.large.as_ref().or(s.picture.as_ref()) {
-                return container(whole(p, size.width, size.height, look.s)).center(Length::Fill).into();
+            if let Some((p, (w, h))) = quick_picture(s, size) {
+                return container(image(p.handle.clone()).width(w).height(h).content_fit(ContentFit::Fill)).center(Length::Fill).into();
             }
             match s.preview.as_ref().map(|p| &p.body) {
                 Some(Body::Text(l, more)) if !l.is_empty() => {
                     let c = container(page(l, *more, 13.0, 600)).padding([10, 18]).width(Length::Fill);
-                    container(widget::scrollable(c)).height(Length::Fill).class(look.plate(look.hover, look.m)).into()
+                    container(scroll(c)).height(Length::Fill).class(look.plate(look.hover, look.m)).into()
                 }
                 Some(Body::Archive(v, more)) if !v.is_empty() => {
                     let c = container(listing(look, v, *more, 300)).padding([14, 18]).width(Length::Fill);
-                    container(widget::scrollable(c)).height(Length::Fill).class(look.plate(look.hover, look.m)).into()
+                    container(scroll(c)).height(Length::Fill).class(look.plate(look.hover, look.m)).into()
                 }
                 _ => {
                     let mut c = column::with_capacity(3)
@@ -242,14 +263,32 @@ impl App {
             }
         });
         let c = column::with_capacity(2).push(head).push(container(body).height(Length::Fill)).spacing(10);
-        let page = e.kind != Kind::Image && s.large.is_none();
+        // With nothing but its icon to show, a small card is enough
+        let empty = match s.preview.as_ref().map(|p| &p.body) {
+            Some(Body::Text(l, _)) => l.is_empty(),
+            Some(Body::Archive(v, _)) => v.is_empty(),
+            Some(_) => true,
+            None => e.is_dir(),
+        };
+        // A picture has the card close around it
+        let r = self.content.get();
+        let photo = quick_picture(s, Size::new((r.width - 108.0).max(200.0), (r.height - 96.0).max(150.0))).map(|(_, size)| size);
+        let little = empty && s.large.is_none() && s.picture.is_none();
         let card = container(c)
             .padding([10, 14, 14, 14])
             .width(Length::Fill)
-            .height(Length::Fill)
-            .max_width(if page { 900.0 } else { 1500.0 })
+            .height(match photo {
+                Some((_, h)) => Length::Fixed(h + 68.0),
+                None if little => Length::Fixed(380.0),
+                None => Length::Fill,
+            })
+            .max_width(match photo {
+                Some((w, _)) => (w + 28.0).max(520.0),
+                None if little => 560.0,
+                None => 900.0,
+            })
             .class(look.floating(look.l));
-        container(cosmic::iced::widget::opaque(card)).center_x(Length::Fill).padding([14, 40]).height(Length::Fill).into()
+        container(cosmic::iced::widget::opaque(card)).center(Length::Fill).padding([14, 40]).into()
     }
 
     // ── The first page ──────────────────────────────────────────────────
@@ -261,28 +300,23 @@ impl App {
             let room = (size.width - 64.0).min(1120.0);
             let head = |s: &'static str| container(text::title4(s)).padding([22, 0, 10, 2]);
             let mut c = column::with_capacity(12).width(room);
-            c = c.push(
-                container(
-                    column::with_capacity(2)
-                        .push(text::title2(greeting()))
-                        .push(text::body(self.summary()).class(cosmic::theme::Text::Color(look.dim)))
-                        .spacing(4),
-                )
-                .padding([26, 0, 6, 2]),
-            );
+            c = c.push(gap(1.0, 20.0)).push(self.welcome(look, room));
 
             // The standard folders, as large as they deserve
             let places: Vec<_> = self.places.iter().filter(|p| !matches!(p.role, Role::Home | Role::Public | Role::Templates)).collect();
             let n = fit(room, 132.0, places.len());
-            c = c.push(gap(1.0, 14.0));
+            c = c.push(gap(1.0, 16.0));
             for chunk in places.chunks(n) {
                 let mut r = row::with_capacity(n).spacing(10);
                 for p in chunk {
-                    let e = folder(&p.path, &p.name);
-                    let inner = column::with_capacity(2)
+                    let known = self.standard.iter().find(|e| e.path == p.path);
+                    let e = known.cloned().unwrap_or_else(|| folder(&p.path, &p.name));
+                    let inner = column::with_capacity(3)
                         .push(self.entry_icon(&e, 76.0, false))
+                        .push(gap(1.0, 4.0))
                         .push(line(p.name.clone()).width(Length::Shrink))
-                        .spacing(5)
+                        .push(small(e.detail()).class(cosmic::theme::Text::Color(look.dim)).width(Length::Shrink))
+                        .spacing(1)
                         .width(Length::Fill)
                         .align_x(Horizontal::Center);
                     r = r.push(self.card(look, inner.into(), [14.0, 8.0], Message::Go(Location::Dir(p.path.clone()))));
@@ -291,14 +325,14 @@ impl App {
             }
 
             if !self.recent.is_empty() {
-                c = c.push(head(tr("Senast öppnat", "Recently opened")));
-                let n = fit(room, 168.0, 8);
-                for chunk in self.recent.chunks(n).take(2) {
+                c = c.push(head(tr("Senaste filerna", "Latest files")));
+                let n = fit(room, 148.0, 8);
+                for chunk in self.recent.chunks(n).take(if n > 4 { 1 } else { 2 }) {
                     let mut r = row::with_capacity(n).spacing(10);
                     for e in chunk {
                         let when = e.path.parent().map(|p| Location::Dir(p.into()).title()).unwrap_or_default();
                         let inner = column::with_capacity(3)
-                            .push(container(self.entry_icon(e, 92.0, false)).center_x(Length::Fill))
+                            .push(container(self.entry_icon(e, 88.0, false)).center_x(Length::Fill))
                             .push(gap(1.0, 6.0))
                             .push(line(e.name.as_str()))
                             .push(small(when).class(cosmic::theme::Text::Color(look.dim)))
@@ -347,32 +381,52 @@ impl App {
                             (None, Some(v)) => Message::Mount(v.clone()),
                             _ => Message::Nothing,
                         };
-                        r = r.push(self.card(look, drive_card(look, d), [14.0, 16.0], go));
+                        r = r.push(self.card(look, drive_card(look, d), [12.0, 16.0], go));
                     }
                     c = c.push(pad(r, chunk.len(), n)).push(gap(1.0, 10.0));
                 }
             }
             c = c.push(gap(1.0, 20.0));
-            widget::scrollable(container(c).center_x(Length::Fill))
-                .height(Length::Fill)
-                .width(Length::Fill)
-                .class(cosmic::theme::iced::Scrollable::Minimal)
-                .into()
+            scroll(container(c).center_x(Length::Fill)).height(Length::Fill).width(Length::Fill).into()
         });
         container(body).width(Length::Fill).height(Length::Fill).into()
     }
 
     fn card<'a>(&self, look: Look, e: Element<'a, Message>, pad: [f32; 2], m: Message) -> Element<'a, Message> {
-        button::custom(e)
-            .padding(pad)
-            .width(Length::Fill)
-            .class(look.colored(alpha(look.text, 0.04), look.hover, look.press, look.text, look.m + 2.0))
-            .on_press(m)
-            .into()
+        let [rest, over, down] = look.raised();
+        button::custom(e).padding(pad).width(Length::Fill).class(look.colored(rest, over, down, look.text, look.m + 4.0)).on_press(m).into()
+    }
+
+    /// Good morning, the day and a way to anything, with a view.
+    fn welcome<'a>(&'a self, look: Look, room: f32) -> Element<'a, Message> {
+        const HIGH: f32 = 176.0;
+        let [card, accent] = [look.card, crate::view::lively(look.accent)].map(crate::style::bytes);
+        let hour = hylla_core::entry::hour_now();
+        let view = widget::svg(art::view_out((room, HIGH), look.l + 4.0, card, accent, look.dark, hour)).width(room).height(HIGH);
+        let ink = if look.dark { mix(look.text, Color::WHITE, 0.5) } else { look.text };
+        let search = row::with_capacity(3)
+            .push(art::icon("system-search-symbolic", 16))
+            .push(line(tr("Sök eller gå till…", "Search or go to…")).width(Length::Fill))
+            .push(small("Ctrl+K").width(Length::Shrink).class(cosmic::theme::Text::Color(look.dim)))
+            .spacing(10)
+            .align_y(Vertical::Center);
+        let glass = |a: f32| alpha(look.float_color(), a);
+        let search = button::custom(search)
+            .padding([9, 16])
+            .width((room - 56.0).min(320.0))
+            .class(look.colored(glass(0.78), glass(0.92), glass(1.0), look.text, 19.0))
+            .on_press(Message::Do(Cmd::Palette));
+        let words = column::with_capacity(4)
+            .push(text::title2(greeting()).class(cosmic::theme::Text::Color(ink)))
+            .push(line(self.summary()).class(cosmic::theme::Text::Color(alpha(ink, 0.78))))
+            .push(gap(1.0, 14.0))
+            .push(search)
+            .spacing(3);
+        stack![view, container(words).padding([0, 28]).center_y(HIGH)].width(room).height(HIGH).into()
     }
 
     fn summary(&self) -> String {
-        let mut v = vec![];
+        let mut v = vec![hylla_core::entry::long_date()];
         if let Some(s) = self
             .drives
             .iter()
@@ -388,7 +442,6 @@ impl App {
                     .to_string(),
             );
         }
-        v.push(tr("Ctrl+K tar dig vart du vill", "Ctrl+K takes you anywhere").into());
         v.join("  ·  ")
     }
 }
@@ -440,15 +493,20 @@ fn drive_card<'a>(look: Look, d: &Drive) -> Element<'a, Message> {
         }
         _ => d.path.as_ref().map(|p| tilde(p)).unwrap_or_default(),
     };
-    let icon =
-        container(crate::view::tinted(drive_icon(d), 20, look.accent_text)).center(42.0).class(look.plate(alpha(look.accent, 0.16), 21.0));
-    let mut c = column::with_capacity(3)
+    const ROUND: f32 = 58.0;
+    let sign = container(crate::view::tinted(drive_icon(d), 22, look.text)).center(ROUND);
+    let icon: Element<'a, Message> = match d.space {
+        Some(s) => {
+            let c = [crate::view::full_color(look, s.used()), look.solid(look.press)];
+            let [on, off] = c.map(crate::style::bytes);
+            stack![widget::svg(art::ring(s.used(), on, off)).width(ROUND).height(ROUND), sign].into()
+        }
+        None => sign.class(look.plate(look.press, ROUND / 2.0)).into(),
+    };
+    let c = column::with_capacity(2)
         .push(line(d.name.clone()).font(cosmic::font::semibold()))
         .push(small(words).class(cosmic::theme::Text::Color(look.dim)))
         .spacing(2);
-    if let Some(s) = d.space {
-        c = c.push(gap(1.0, 4.0)).push(meter(look, s.used(), 5.0));
-    }
     row::with_capacity(2).push(icon).push(c.width(Length::Fill)).spacing(14).align_y(Vertical::Center).into()
 }
 

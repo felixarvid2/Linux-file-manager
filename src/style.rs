@@ -36,6 +36,11 @@ pub fn alpha(c: Color, a: f32) -> Color {
     Color { a, ..c }
 }
 
+/// For what is drawn as SVG.
+pub fn bytes(c: Color) -> [u8; 3] {
+    [c.r, c.g, c.b].map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8)
+}
+
 pub fn mix(a: Color, b: Color, t: f32) -> Color {
     let f = |a: f32, b: f32| a + (b - a) * t;
     Color { r: f(a.r, b.r), g: f(a.g, b.g), b: f(a.b, b.b), a: f(a.a, b.a) }
@@ -102,6 +107,28 @@ impl Look {
         })
     }
 
+    /// The edge of a picture, which lies on the card with a light shadow.
+    pub fn photo(self, radius: f32, lifted: bool) -> Class {
+        let (ground, line) = (self.press, self.line);
+        let (a, blur) = if lifted { (0.42, 16.0) } else { (0.28, 9.0) };
+        let shadow = Color { a: if self.dark { a } else { a * 0.6 }, ..Color::BLACK };
+        Class::custom(move |_| container::Style {
+            background: Some(Background::Color(ground)),
+            border: Border { color: line, width: 1.0, radius: radius.into() },
+            shadow: Shadow { color: shadow, offset: Vector::new(0.0, if lifted { 5.0 } else { 2.5 }), blur_radius: blur },
+            ..container::Style::default()
+        })
+    }
+
+    /// Behind what can be chosen on a card: lighter than it, in both modes.
+    pub fn raised(self) -> [Color; 3] {
+        if self.dark {
+            [alpha(self.text, 0.04), alpha(self.text, 0.075), alpha(self.text, 0.12)]
+        } else {
+            [alpha(Color::WHITE, 0.62), alpha(Color::WHITE, 0.95), alpha(self.text, 0.09)]
+        }
+    }
+
     /// Something floating above the rest: menus, dialogs, the palette.
     pub fn floating(self, radius: f32) -> Class {
         let (color, line, text) = (self.float_color(), self.line, self.text);
@@ -161,8 +188,16 @@ impl Look {
 
 /// A square button with an icon, and what it does (and its keys) as a tip.
 pub fn icon_button<'a, M: Clone + 'static>(look: Look, icon: &'static str, tip: String, on: bool, message: Option<M>) -> Element<'a, M> {
-    let b = button::custom(art::icon(icon, 16)).padding(8).class(look.flat(on, look.m)).on_press_maybe(message);
+    let b = button::custom(art::icon(icon, 18)).padding(7).class(look.flat(on, look.m)).on_press_maybe(message);
     widget::tooltip(b, text::caption(tip), widget::tooltip::Position::Bottom).into()
+}
+
+/// Up and down, with a slim bar that keeps to the edge.
+pub fn scroll<'a, M: 'a>(e: impl Into<Element<'a, M>>) -> cosmic::iced::widget::Scrollable<'a, M, cosmic::Theme, cosmic::Renderer> {
+    use cosmic::iced::widget::scrollable::{Direction, Scrollbar};
+    cosmic::iced::widget::scrollable(e)
+        .direction(Direction::Vertical(Scrollbar::new().width(6).scroller_width(5).margin(3)))
+        .class(cosmic::theme::iced::Scrollable::Minimal)
 }
 
 /// One line that ends with … where the room does.

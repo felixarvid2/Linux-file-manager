@@ -13,7 +13,7 @@ use hylla_core::{Kind, apps, archive, tags, tr};
 use crate::app::{App, Message};
 use crate::art;
 use crate::cmd::Cmd;
-use crate::style::{Look, gap, line, rgb, small};
+use crate::style::{Look, gap, line, rgb, scroll, small};
 use crate::tab::Location;
 use crate::view::tinted;
 
@@ -240,7 +240,7 @@ impl App {
         let x = m.at.x.min(room.width - WIDTH - 8.0).max(4.0);
         let y = m.at.y.min(room.height - height - 8.0).max(4.0);
         let high = height > room.height - 12.0;
-        let body: Element<'a, Message> = if high { widget::scrollable(c).into() } else { c.into() };
+        let body: Element<'a, Message> = if high { scroll(c).into() } else { c.into() };
         let card = container(body).padding(6).width(WIDTH).max_height(room.height - 12.0).class(look.floating(look.m + 4.0));
         container(card).padding(Padding { top: y, left: x, right: 0.0, bottom: 0.0 }).into()
     }

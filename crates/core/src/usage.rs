@@ -16,6 +16,23 @@ pub struct Item {
     /// What takes the most space in a folder; for files the same as `kind`.
     pub mostly: Kind,
     pub size: u64,
+    /// What lies directly in a folder, largest first; not the smallest.
+    pub parts: Vec<Part>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Part {
+    pub name: String,
+    pub folder: bool,
+    pub mostly: Kind,
+    pub size: u64,
+}
+
+/// How many parts of a folder are kept.
+const PARTS: usize = 60;
+
+fn largest(kinds: HashMap<Kind, u64>, or: Kind) -> Kind {
+    kinds.into_iter().max_by_key(|(k, n)| (*n, *k as u8)).map_or(or, |(k, _)| k)
 }
 
 /// The space on disk of everything directly in `dir`, largest first. Hard
@@ -33,24 +50,42 @@ pub fn scan(dir: &Path, stop: &AtomicBool, counted: &AtomicU64) -> Vec<Item> {
         }
         let mut size = 0;
         let mut kinds: HashMap<Kind, u64> = HashMap::new();
+        // Everything in one part comes before the next
+        let mut parts: Vec<(Part, HashMap<Kind, u64>)> = vec![];
         for e in walkdir::WalkDir::new(&path).same_file_system(true).into_iter().flatten() {
             if stop.load(Relaxed) {
                 return Vec::new();
+            }
+            if e.depth() == 1 {
+                let folder = e.file_type().is_dir();
+                let part = Part { name: e.file_name().to_string_lossy().into_owned(), folder, mostly: Kind::Folder, size: 0 };
+                parts.push((part, HashMap::new()));
             }
             let Ok(m) = e.metadata() else { continue };
             if m.nlink() > 1 && !m.is_dir() && !seen.insert((m.dev(), m.ino())) {
                 continue;
             }
-            size += m.blocks() * 512;
-            if !m.is_dir() && meta.is_dir() {
-                *kinds.entry(kind::of_file(&e.file_name().to_string_lossy(), false)).or_default() += m.blocks() * 512;
+            let blocks = m.blocks() * 512;
+            size += blocks;
+            let of = (!m.is_dir() && meta.is_dir()).then(|| kind::of_file(&e.file_name().to_string_lossy(), false));
+            if let Some(k) = of {
+                *kinds.entry(k).or_default() += blocks;
+            }
+            if let Some((part, inner)) = parts.last_mut() {
+                part.size += blocks;
+                if let Some(k) = of {
+                    *inner.entry(k).or_default() += blocks;
+                }
             }
             counted.fetch_add(1, Relaxed);
         }
         let name = item.file_name().to_string_lossy().into_owned();
         let kind = if meta.is_dir() { Kind::Folder } else { kind::of_file(&name, false) };
-        let mostly = kinds.into_iter().max_by_key(|(k, n)| (*n, *k as u8)).map_or(kind, |(k, _)| k);
-        out.push(Item { path, name, kind, mostly, size });
+        let mostly = largest(kinds, kind);
+        let mut parts: Vec<Part> = parts.into_iter().map(|(p, k)| Part { mostly: largest(k, p.mostly), ..p }).collect();
+        parts.sort_by(|a, b| b.size.cmp(&a.size).then_with(|| a.name.cmp(&b.name)));
+        parts.truncate(PARTS);
+        out.push(Item { path, name, kind, mostly, size, parts });
     }
     out.sort_by(|a, b| b.size.cmp(&a.size).then_with(|| a.name.cmp(&b.name)));
     out
@@ -140,6 +175,10 @@ mod tests {
         let v = scan(d.path(), &AtomicBool::new(false), &AtomicU64::new(0));
         assert_eq!((v[0].kind, v[0].mostly), (Kind::Folder, Kind::Audio));
         assert_eq!(v[1].mostly, Kind::Folder);
+        let parts: Vec<_> = v[0].parts.iter().map(|p| (p.name.as_str(), p.folder, p.mostly)).collect();
+        assert_eq!(parts, [("djupt", true, Kind::Audio), ("a.txt", false, Kind::Text)]);
+        assert!(v[0].parts.iter().map(|p| p.size).sum::<u64>() <= v[0].size);
+        assert!(v[1].parts.is_empty());
     }
 
     #[test]

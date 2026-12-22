@@ -31,10 +31,10 @@ pub fn kind_color(kind: Kind) -> Rgb {
         Kind::Sheet => [0x33, 0xA5, 0x6C],
         Kind::Slides => [0xE8, 0x9C, 0x2F],
         Kind::Archive => [0xA9, 0x86, 0x5E],
-        Kind::Code => [0x3F, 0x57, 0x7E],
+        Kind::Code => [0x55, 0x68, 0xA6],
         Kind::Text => [0x80, 0x8D, 0xA3],
         Kind::Font => [0x5C, 0x66, 0xCF],
-        Kind::Disk => [0x64, 0x74, 0x8B],
+        Kind::Disk => [0x4C, 0x82, 0xA8],
         Kind::Package => [0xBD, 0x73, 0x46],
         Kind::Program => [0x2B, 0x9B, 0x9F],
         Kind::Other => [0x93, 0x9D, 0xAE],
@@ -153,45 +153,135 @@ fn glyph_kind(kind: Kind) -> &'static str {
     }
 }
 
-/// The small signs of the interface that no icon theme has, drawn on 16 × 16.
-/// The rest come from the icon theme, so that they match the desktop.
+fn between(a: Rgb, b: Rgb, t: f32) -> Rgb {
+    std::array::from_fn(|i| (f32::from(a[i]) + (f32::from(b[i]) - f32::from(a[i])) * t).round() as u8)
+}
+
+/// The view from the first page: hills in the accent colour, with the sun
+/// where it is at this hour, or the moon and stars. Quiet to the left, where
+/// there are words on it.
+pub fn view_out(size: (f32, f32), radius: f32, card: Rgb, accent: Rgb, dark: bool, hour: i8) -> Handle {
+    use std::fmt::Write;
+    // Only the last one is kept: there is one for every width of the window
+    type Key = (u32, u32, u32, Rgb, Rgb, bool, i8);
+    static LAST: Mutex<Option<(Key, Handle)>> = Mutex::new(None);
+    let (w, h) = (size.0.round().max(1.0), size.1.round().max(1.0));
+    let key = (w as u32, h as u32, radius as u32, card, accent, dark, hour);
+    let mut last = LAST.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some((_, handle)) = last.as_ref().filter(|(k, _)| *k == key) {
+        return handle.clone();
+    }
+    let ink = |t: f32| hex(between(card, accent, t));
+    let (sky, hills) = if dark { ([0.10, 0.42], [0.52, 0.38, 0.25]) } else { ([0.12, 0.34], [0.42, 0.58, 0.76]) };
+    let mut s = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}"><defs><clipPath id="c"><rect width="{w}" height="{h}" rx="{radius}"/></clipPath>
+<linearGradient id="s" x1="0" y1="0" x2="1" y2=".25"><stop offset=".15" stop-color="{}"/><stop offset="1" stop-color="{}"/></linearGradient>
+<radialGradient id="r"><stop offset="0" stop-color="white" stop-opacity=".42"/><stop offset=".35" stop-color="white" stop-opacity=".13"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient></defs>
+<g clip-path="url(#c)"><rect width="{w}" height="{h}" fill="url(#s)"/>"#,
+        ink(sky[0]),
+        ink(sky[1]),
+    );
+    let night = !(5..21).contains(&hour);
+    // Up in the east at five, highest at one, down at nine
+    let day = ((f32::from(hour) - 5.0) / 16.0).clamp(0.0, 1.0);
+    let (x, y) =
+        if night { (0.80 * w, 0.27 * h) } else { ((0.62 + 0.30 * day) * w, h * (0.56 - 0.32 * (day * std::f32::consts::PI).sin())) };
+    let _ = write!(s, r#"<circle cx="{x}" cy="{y}" r="{}" fill="url(#r)"/>"#, h * 0.62);
+    if night {
+        for i in 0..34_u32 {
+            // Scattered, but the same every time
+            let (a, b) = (i.wrapping_mul(2_654_435_761) >> 12, i.wrapping_mul(1_597_334_677) >> 10);
+            let (sx, sy) = ((0.38 + 0.62 * (a % 1000) as f32 / 1000.0) * w, (b % 1000) as f32 / 1000.0 * h * 0.55);
+            let _ = write!(
+                s,
+                r#"<circle cx="{sx:.1}" cy="{sy:.1}" r="{:.2}" fill="white" opacity="{:.2}"/>"#,
+                0.5 + (a % 7) as f32 * 0.12,
+                0.25 + (b % 5) as f32 * 0.13
+            );
+        }
+        let r = h * 0.105;
+        let _ = write!(
+            s,
+            r#"<path d="M{:.1} {:.1}a{r:.1} {r:.1} 0 1 0 {:.1} {:.1} {:.1} {:.1} 0 0 1 {:.1} {:.1}z" fill="white" opacity=".92"/>"#,
+            x,
+            y - r,
+            r,
+            r * 1.12,
+            r * 0.92,
+            r * 0.92,
+            -r,
+            -r * 1.12
+        );
+    } else {
+        let _ = write!(s, r##"<circle cx="{x}" cy="{y}" r="{}" fill="#fffaf0" opacity=".95"/>"##, h * 0.092);
+    }
+    for (i, t) in hills.into_iter().enumerate() {
+        let k = i as f32;
+        let (base, a, b) = (0.60 + 0.145 * k, 0.105 - 0.018 * k, 0.040 - 0.006 * k);
+        let _ = write!(s, r#"<path d="M0 {h}"#);
+        let mut px = 0.0;
+        while px <= w + 6.0 {
+            let u = px / 1000.0;
+            let up = a * (u * (7.1 + 1.9 * k) + 1.3 + 2.1 * k).sin() + b * (u * (17.3 + 4.1 * k) + 0.7 * k).sin();
+            let low = 0.17 * (1.0 - px / w).powi(2);
+            let _ = write!(s, "L{px:.0} {:.1}", h * (base - up + low));
+            px += 6.0;
+        }
+        let _ = write!(s, r#"L{w} {h}z" fill="{}"/>"#, ink(t));
+    }
+    s.push_str("</g></svg>");
+    let handle = Handle::from_memory(s.into_bytes());
+    *last = Some((key, handle.clone()));
+    handle
+}
+
+/// Where there is nothing: the same hills in a round window, quiet enough
+/// for a sign to stand on them.
+pub fn nowhere(card: Rgb, accent: Rgb, dark: bool) -> Handle {
+    cached(format!("nowhere{card:?}{accent:?}{dark}"), || {
+        let ink = |t: f32| hex(between(card, accent, t));
+        let t = if dark { [0.07, 0.17, 0.13, 0.22] } else { [0.12, 0.24, 0.34, 0.45] };
+        format!(
+            r#"{OPEN}<defs><clipPath id="c"><circle cx="48" cy="48" r="42"/></clipPath></defs>
+<g clip-path="url(#c)"><rect width="96" height="96" fill="{}"/><circle cx="71" cy="23" r="5" fill="{}"/>
+<path d="M0 66c14-11 26-11 40-3s34 5 56-7v40H0z" fill="{}"/><path d="M0 78c20-7 34-4 50 0s30 2 46-4v22H0z" fill="{}"/></g>
+<g fill="{}"><circle cx="11" cy="20" r="1.600"/><circle cx="87" cy="17" r="2.200"/><circle cx="92" cy="70" r="1.500"/><circle cx="5" cy="62" r="1.200"/></g></svg>"#,
+            ink(t[0]),
+            ink(t[3] + 0.18),
+            ink(t[1]),
+            ink(t[2]),
+            ink(t[3] + 0.10),
+        )
+    })
+}
+
+/// How full something is, as a ring.
+pub fn ring(part: f32, color: Rgb, rest: Rgb) -> Handle {
+    let full = (part.clamp(0.0, 1.0) * 200.0).round() / 200.0;
+    cached(format!("ring{full}{color:?}{rest:?}"), || {
+        let round = 2.0 * std::f32::consts::PI * 42.0;
+        format!(
+            r#"{OPEN}<g fill="none" stroke-width="7.500" stroke-linecap="round"><circle cx="48" cy="48" r="42" stroke="{}"/><circle cx="48" cy="48" r="42" stroke="{}" stroke-dasharray="{} {round}" transform="rotate(-90 48 48)"/></g></svg>"#,
+            hex(rest),
+            hex(color),
+            round * full
+        )
+    })
+}
+
+/// A sign of the interface, in the colour of the text around it.
 pub fn icon(name: &'static str, size: u16) -> cosmic::widget::icon::Icon {
-    let Some(own) = name.strip_prefix("hylla:") else {
+    static MADE: LazyLock<Mutex<HashMap<&'static str, cosmic::widget::icon::Handle>>> = LazyLock::new(Mutex::default);
+    let mut made = MADE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(h) = made.get(name) {
+        return cosmic::widget::icon::icon(h.clone()).size(size);
+    }
+    let Some(svg) = crate::icons::svg(name) else {
         return cosmic::widget::icon::from_name(name).size(size).icon();
     };
-    let body = match own {
-        "grid" => {
-            r#"<rect x="2" y="2" width="5" height="5" rx="1.300"/><rect x="9" y="2" width="5" height="5" rx="1.300"/><rect x="2" y="9" width="5" height="5" rx="1.300"/><rect x="9" y="9" width="5" height="5" rx="1.300"/>"#
-        }
-        "list" => {
-            r#"<rect x="2" y="2.500" width="2.500" height="2.500" rx=".8"/><rect x="6.500" y="3" width="7.500" height="1.500" rx=".75"/><rect x="2" y="6.750" width="2.500" height="2.500" rx=".8"/><rect x="6.500" y="7.250" width="7.500" height="1.500" rx=".75"/><rect x="2" y="11" width="2.500" height="2.500" rx=".8"/><rect x="6.500" y="11.500" width="7.500" height="1.500" rx=".75"/>"#
-        }
-        "columns" => {
-            r#"<rect x="1.500" y="2.500" width="3.500" height="11" rx="1.200"/><rect x="6.250" y="2.500" width="3.500" height="11" rx="1.200"/><rect x="11" y="2.500" width="3.500" height="11" rx="1.200" fill-opacity=".5"/>"#
-        }
-        "map" => {
-            r#"<rect x="2" y="2" width="7" height="12" rx="1.300"/><rect x="10.200" y="2" width="3.800" height="7" rx="1.200"/><rect x="10.200" y="10.200" width="3.800" height="3.800" rx="1.200" fill-opacity=".5"/>"#
-        }
-        "split" => {
-            r#"<path fill-rule="evenodd" d="M3.500 2.500h9A1.500 1.500 0 0 1 14 4v8a1.500 1.500 0 0 1-1.500 1.500h-9A1.500 1.500 0 0 1 2 12V4a1.500 1.500 0 0 1 1.500-1.500zM3.500 4v8h3.750V4zM8.750 4v8h3.750V4z"/>"#
-        }
-        "preview" => {
-            r#"<path fill-rule="evenodd" d="M3.500 2.500h9A1.500 1.500 0 0 1 14 4v8a1.500 1.500 0 0 1-1.500 1.500h-9A1.500 1.500 0 0 1 2 12V4a1.500 1.500 0 0 1 1.500-1.500zM3.500 4v8h5V4z"/>"#
-        }
-        "sidebar" => {
-            r#"<path fill-rule="evenodd" d="M3.500 2.500h9A1.500 1.500 0 0 1 14 4v8a1.500 1.500 0 0 1-1.500 1.500h-9A1.500 1.500 0 0 1 2 12V4a1.500 1.500 0 0 1 1.500-1.500zM7 4v8h5.500V4z"/>"#
-        }
-        "shelf" => {
-            r#"<rect x="1.500" y="11.500" width="13" height="1.700" rx=".85"/><rect x="3" y="3" width="2.600" height="7.300" rx=".8"/><rect x="6.600" y="4.500" width="2.600" height="5.800" rx=".8"/><rect x="10.300" y="3.300" width="2.500" height="7" rx=".8" fill-opacity=".5"/>"#
-        }
-        "branch" => {
-            r#"<path fill="none" stroke="currentColor" stroke-width="1.500" d="M4.500 5.500v5M11.500 5.500c0 3-7 2-7 5"/><circle cx="4.500" cy="3.700" r="1.900"/><circle cx="4.500" cy="12.300" r="1.900"/><circle cx="11.500" cy="3.700" r="1.900"/>"#
-        }
-        "dot" => r#"<circle cx="8" cy="8" r="4.500"/>"#,
-        _ => "",
-    };
-    let svg = format!(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor">{body}</svg>"#);
-    cosmic::widget::icon::icon(cosmic::widget::icon::from_svg_bytes(svg.into_bytes()).symbolic(true)).size(size)
+    let h = cosmic::widget::icon::from_svg_bytes(svg.into_bytes()).symbolic(true);
+    made.insert(name, h.clone());
+    cosmic::widget::icon::icon(h).size(size)
 }
 
 #[cfg(test)]

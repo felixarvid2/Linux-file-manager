@@ -267,6 +267,27 @@ pub fn hour_now() -> i8 {
     jiff::Zoned::now().hour()
 }
 
+/// "tisdag 22 december", "Tuesday 22 December".
+pub fn long_date() -> String {
+    long_date_of(jiff::Zoned::now().date(), sv())
+}
+
+fn long_date_of(d: jiff::civil::Date, sv: bool) -> String {
+    let (days, months) = if sv {
+        (
+            ["måndag", "tisdag", "onsdag", "torsdag", "fredag", "lördag", "söndag"],
+            ["januari", "februari", "mars", "april", "maj", "juni", "juli", "augusti", "september", "oktober", "november", "december"],
+        )
+    } else {
+        (
+            ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+            ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+        )
+    };
+    let day = days[d.weekday().to_monday_zero_offset() as usize];
+    format!("{day} {} {}", d.day(), months[d.month() as usize - 1])
+}
+
 /// rwxr-xr-x
 pub fn permissions(mode: u32) -> String {
     (0..9).map(|i| if mode & (0o400 >> i) != 0 { ['r', 'w', 'x'][i % 3] } else { '-' }).collect()
@@ -275,6 +296,14 @@ pub fn permissions(mode: u32) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dates_in_words() {
+        let d = jiff::civil::date(2026, 12, 22);
+        assert_eq!(long_date_of(d, true), "tisdag 22 december");
+        assert_eq!(long_date_of(d, false), "Tuesday 22 December");
+        assert_eq!(long_date_of(jiff::civil::date(2027, 1, 3), true), "söndag 3 januari");
+    }
 
     fn names(v: &[Entry]) -> Vec<&str> {
         v.iter().map(|e| e.name.as_str()).collect()

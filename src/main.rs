@@ -7,6 +7,7 @@ mod cmd;
 mod data;
 mod dialogs;
 mod geometry;
+mod icons;
 mod menu;
 mod palette;
 mod pictures;

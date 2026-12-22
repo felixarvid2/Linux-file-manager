@@ -5,6 +5,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use std::time::Instant;
 
 use cosmic::iced::Size;
 use cosmic::iced::keyboard::Modifiers;
@@ -106,6 +107,8 @@ pub struct Tab {
     pub map: bool,
     pub usage: Option<Vec<usage::Item>>,
     pub loading: bool,
+    /// When what is shown came, for it to fade in.
+    pub came: Option<Instant>,
     pub error: Option<String>,
     pub git: Option<git::Info>,
     pub trash: Vec<TrashItem>,

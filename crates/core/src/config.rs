@@ -89,7 +89,7 @@ impl Default for Config {
             view: View::Grid,
             sort: Sort::default(),
             show_hidden: false,
-            icon_size: 96,
+            icon_size: 112,
             show_preview: true,
             show_sidebar: true,
             single_click: false,

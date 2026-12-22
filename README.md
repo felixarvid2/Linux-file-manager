@@ -4,6 +4,14 @@ En filhanterare för skrivbordet COSMIC, skriven i Rust med libcosmic. Den
 följer skrivbordets färger, hörn och ljusa eller mörka läge, och talar svenska
 eller engelska efter systemets språk.
 
+![Översikten med landskapet, mapparna och de senaste filerna](docs/oversikt.png)
+
+Mappar och ikoner är ritade för Hylla och tar sin färg från skrivbordets
+accentfärg. Landskapet på översikten gör det också, och solen står där den ska
+vid den tid på dygnet det är. Bilder i en mapp sticker upp ur den.
+
+![Fyra accentfärger, mörkt och ljust](docs/farger.png)
+
 ![Rutnät med förhandsvisning](docs/rutnat.png)
 
 På **hyllan** längst ner lägger du filer från olika mappar medan du letar.

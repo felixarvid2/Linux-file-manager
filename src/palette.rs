@@ -165,26 +165,27 @@ impl App {
             }
             let l = Location::Dir(d.clone());
             let often = 24 - (i as i32).min(24);
+            let icon = self.places.iter().find(|p| p.path == d).map_or("folder-symbolic", |p| crate::view::role_icon(p.role));
             let s = if q.is_empty() {
                 Some(1000 - i as i32)
             } else {
                 let by_name = fuzzy::score(q, &l.title()).map(|s| s + 30);
-                by_name.max(fuzzy::score(q, &tilde(&d))).map(|s| s + often)
+                by_name.max(fuzzy::score(q, &tilde(&d))).map(|s| s + often + starts(&l.title(), q))
             };
             if let Some(s) = s {
-                scored.push((s, place(Sign::Icon("folder-symbolic"), l, tilde(&d))));
+                scored.push((s, place(Sign::Icon(icon), l, tilde(&d))));
             }
         }
         for l in [Location::Home, Location::Recent, Location::Trash].into_iter().chain(self.tags.used().into_iter().map(Location::Tag)) {
             if let Some(s) = fuzzy::score(q, &l.title()).filter(|_| !q.is_empty()) {
                 let more = if matches!(l, Location::Tag(_)) { tr("Etikett", "Tag") } else { "" };
-                scored.push((s + 10, place(Sign::Icon(l.icon()), l, more.into())));
+                scored.push((s + 10 + starts(&l.title(), q), place(Sign::Icon(l.icon()), l, more.into())));
             }
         }
         if !q.is_empty() {
             for e in &self.tab().shown {
                 if let Some(s) = fuzzy::score(q, &e.name) {
-                    scored.push((s + 25, entry_choice(e.clone(), tr("Här", "Here").into())));
+                    scored.push((s + 25 + starts(&e.name, q), entry_choice(e.clone(), tr("Här", "Here").into())));
                 }
             }
         }
@@ -192,7 +193,7 @@ impl App {
             let s = if q.is_empty() { None } else { fuzzy::score(q, c.label()) };
             if let Some(s) = s {
                 scored.push((
-                    s + 5,
+                    s + 5 + starts(c.label(), q),
                     Choice {
                         icon: Sign::Icon(c.icon()),
                         title: c.label().into(),
@@ -371,6 +372,11 @@ impl App {
         let card = container(c).padding(10).max_width(640.0).class(look.floating(look.l));
         container(card).center_x(Length::Fill).padding([36, 16]).class(look.plate(Color::TRANSPARENT, 0.0)).into()
     }
+}
+
+/// A name that begins with what was written is most likely the one meant.
+fn starts(name: &str, query: &str) -> i32 {
+    if name.to_lowercase().starts_with(&query.to_lowercase()) { 40 } else { 0 }
 }
 
 fn entry_choice(e: Entry, more: String) -> Choice {

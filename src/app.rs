@@ -89,7 +89,10 @@ pub enum Message {
     Changed(Vec<PathBuf>),
     Watching(Vec<Volume>),
     Drives(Vec<Drive>, usize),
-    Recent(Vec<Entry>),
+    Recent(Vec<Entry>, Vec<Entry>),
+    /// The next frame of something that moves.
+    Frame,
+    DragWindow,
     Apps(Arc<Vec<apps::App>>, apps::Defaults),
     Find(String),
     FindMode(FindMode),
@@ -181,6 +184,8 @@ pub struct Shown {
     pub preview: Option<Preview>,
     pub picture: Option<Pixels>,
     pub large: Option<Pixels>,
+    /// In its place until it has been read.
+    pub rough: Option<Pixels>,
     asked_large: bool,
     pub weight: Option<(u64, usize, usize)>,
     stop: Arc<std::sync::atomic::AtomicBool>,
@@ -216,11 +221,16 @@ pub struct App {
     pub trash_count: usize,
     pub tags: tags::Index,
     pub visited: frecency::Frecency,
+    /// The files last opened or changed, and the standard folders.
     pub recent: Vec<Entry>,
+    pub standard: Vec<Entry>,
     pub apps: Arc<Vec<apps::App>>,
     pub defaults: apps::Defaults,
     pub actions: Vec<actions::Action>,
     pub overlay: Option<Overlay>,
+    /// When what lies on top, and what is said, came up.
+    pub opened: Instant,
+    pub told: Instant,
     pub dragging: bool,
     pub over_place: Option<Location>,
     /// Cut and not pasted yet; drawn faded.
@@ -230,6 +240,15 @@ pub struct App {
     find_turn: u64,
     pub counted: Arc<AtomicU64>,
     pub mods: Modifiers,
+}
+
+/// How long what comes up is on its way.
+const MOVE: Duration = Duration::from_millis(170);
+
+/// From 0 to 1, quickly at first.
+pub fn arrived(since: Instant) -> f32 {
+    let t = (since.elapsed().as_secs_f32() / MOVE.as_secs_f32()).min(1.0);
+    1.0 - (1.0 - t).powi(3)
 }
 
 pub fn files_id(pane: usize) -> Id {
@@ -299,6 +318,9 @@ impl Application for App {
             tags: tags::Index::load(state.join("tags.json")),
             visited: frecency::Frecency::load(state.join("visited.json")),
             recent: vec![],
+            standard: vec![],
+            opened: Instant::now(),
+            told: Instant::now(),
             apps: Arc::default(),
             defaults: apps::Defaults::default(),
             actions: vec![],
@@ -365,11 +387,27 @@ impl Application for App {
         if !self.jobs.is_empty() || self.panes.iter().any(|p| p.tab().map && p.tab().usage.is_none()) {
             all.push(cosmic::iced::time::every(Duration::from_millis(100)).map(|_| Message::Tick));
         }
+        let coming = self.panes.iter().any(|p| p.tab().came.is_some_and(|t| t.elapsed() < MOVE));
+        if coming || self.pictures.fading() || self.opened.elapsed() < MOVE || self.told.elapsed() < MOVE {
+            all.push(window::frames().map(|_| Message::Frame));
+        }
         Subscription::batch(all)
     }
 
     fn update(&mut self, m: Message) -> Task {
+        if matches!(m, Message::Frame) {
+            return Task::none(); // drawn again, one step further on
+        }
+        let kind = |a: &Self| (a.overlay.as_ref().map(std::mem::discriminant), a.toast.as_ref().map(|t| t.id));
+        let before = kind(self);
         let task = self.handle(m);
+        let after = kind(self);
+        if after.0.is_some() && after.0 != before.0 {
+            self.opened = Instant::now();
+        }
+        if after.1.is_some() && after.1 != before.1 {
+            self.told = Instant::now();
+        }
         Task::batch([task, self.settle()])
     }
 
@@ -379,10 +417,6 @@ impl Application for App {
 
     fn header_start(&self) -> Vec<Element<'_, Message>> {
         self.header_left()
-    }
-
-    fn header_center(&self) -> Vec<Element<'_, Message>> {
-        vec![self.breadcrumbs()]
     }
 
     fn header_end(&self) -> Vec<Element<'_, Message>> {
@@ -661,7 +695,38 @@ impl App {
     }
 
     fn read_recent(&self) -> Task {
-        blocking(|| apps::recent(18).iter().filter_map(|p| Entry::read(p).ok()).collect(), Message::Recent)
+        blocking(
+            || {
+                let mut files: Vec<Entry> = apps::recent(18).iter().filter_map(|p| Entry::read(p).ok()).collect();
+                let mut folders = vec![];
+                let mut newest = vec![];
+                for p in places::standard().iter().filter(|p| p.role != places::Role::Home) {
+                    let Ok(mut e) = Entry::read(&p.path) else { continue };
+                    if !drives::is_slow(&p.path)
+                        && let Ok(v) = hylla_core::entry::read_dir(&p.path, false)
+                    {
+                        e.children = Some(v.len());
+                        if matches!(p.role, places::Role::Public | places::Role::Templates) {
+                            continue;
+                        }
+                        newest.extend(v.into_iter().filter(|e| !e.is_dir() && !e.hidden && !e.broken));
+                    }
+                    folders.push(e);
+                }
+                // Those that nobody has opened yet are found by their age
+                newest.sort_by_key(|e| std::cmp::Reverse(e.modified));
+                for e in newest {
+                    if files.len() >= 12 {
+                        break;
+                    }
+                    if files.iter().all(|f| f.path != e.path) {
+                        files.push(e);
+                    }
+                }
+                (files, folders)
+            },
+            |(files, folders)| Message::Recent(files, folders),
+        )
     }
 
     fn read_drives(&self) -> Task {
@@ -915,6 +980,7 @@ impl App {
             let t = p.tab();
             if t.location == Location::Home {
                 v.extend(&self.recent);
+                v.extend(&self.standard);
                 continue;
             }
             if t.map {
@@ -1008,7 +1074,7 @@ impl App {
                         let picture = (thumbs::possible(e.kind, &e.path) && !drives::is_slow(&e.path))
                             .then(|| thumbs::get(&e.path, e.kind))
                             .flatten()
-                            .map(Pixels::new);
+                            .map(|p| pictures::rounded(p, 1.0 / 24.0));
                         (e.path, p, picture)
                     },
                     |(path, p, picture)| Message::Previewed(path, p, picture),
@@ -1017,7 +1083,8 @@ impl App {
                     let (p, stop) = (entry.path.clone(), stop.clone());
                     tasks.push(blocking(move || (preview::folder_size(&p, &stop), p), |(w, p)| Message::Weighed(p, w)));
                 }
-                self.shown = Some(Shown { entry, preview: None, picture, large: None, asked_large: false, weight: None, stop });
+                self.shown =
+                    Some(Shown { entry, preview: None, picture, large: None, rough: None, asked_large: false, weight: None, stop });
             }
         }
         if quick
@@ -1026,12 +1093,13 @@ impl App {
         {
             s.asked_large = true;
             if s.entry.kind == Kind::Image {
+                s.rough = s.picture.as_ref().filter(|p| p.width.max(p.height) > 200).and_then(Pixels::inner);
                 let p = s.entry.path.clone();
                 tasks.push(blocking(
                     move || {
                         let i = thumbs::decode(&p)
                             .map(|i| if i.width().max(i.height()) > 2400 { i.thumbnail(2400, 2400) } else { i }.into_rgba8());
-                        (p, i.map(Pixels::new))
+                        (p, i.map(|i| pictures::rounded(i, 1.0 / 110.0)))
                     },
                     |(p, i)| Message::Large(p, i),
                 ));
@@ -1136,6 +1204,9 @@ impl App {
             Message::Usage(id, generation, v) => {
                 let hidden = self.config.show_hidden;
                 if let Some(t) = self.find_tab(id, generation) {
+                    if t.usage.is_none() {
+                        t.came = Some(Instant::now());
+                    }
                     t.usage = Some(v);
                     t.refresh(hidden);
                 }
@@ -1184,7 +1255,9 @@ impl App {
                 self.drives = d;
                 self.trash_count = trashed;
             }
-            Message::Recent(r) => self.recent = r,
+            Message::Recent(r, s) => (self.recent, self.standard) = (r, s),
+            Message::Frame => {}
+            Message::DragWindow => return self.core.drag(None),
             Message::Apps(a, d) => (self.apps, self.defaults) = (a, d),
             Message::Find(text) => return self.find_text(text),
             Message::FindMode(mode) => {
@@ -1406,6 +1479,9 @@ impl App {
         let Some(tab) = self.find_tab(id, generation) else { return Task::none() };
         let first = tab.loading;
         tab.loading = false;
+        if first && tab.view != View::Columns {
+            tab.came = Some(Instant::now());
+        }
         match r {
             Ok(l) => {
                 tab.error = None;
@@ -1887,6 +1963,9 @@ impl App {
         let dir = self.dir();
         let tab = self.tab_mut();
         let left_map = std::mem::take(&mut tab.map);
+        if tab.view != v || left_map {
+            tab.came = Some(Instant::now());
+        }
         tab.view = v;
         match dir.and_then(|d| self.config.folders.get_mut(&d)) {
             Some(own) => own.view = v,
