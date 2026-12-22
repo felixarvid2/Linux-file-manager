@@ -85,7 +85,11 @@ impl App {
             }
             v.push(Item::Check(Cmd::Hidden, self.config.show_hidden));
             if dir {
-                v.extend([Item::Cmd(Cmd::Terminal), Item::Cmd(Cmd::Bookmark), Item::Cmd(Cmd::Properties)]);
+                v.extend([Item::Cmd(Cmd::Terminal), Item::Cmd(Cmd::Bookmark)]);
+                if tab.location.dir().is_some_and(|d| self.has_past(d)) {
+                    v.push(Item::Cmd(Cmd::Past));
+                }
+                v.push(Item::Cmd(Cmd::Properties));
             }
             return Menu { at, items: v };
         }
@@ -156,7 +160,11 @@ impl App {
         v.push(Item::Tags(
             tags::TAGS.iter().map(|t| t.0).filter(|t| chosen.iter().all(|e| e.tags.iter().any(|x| x == t))).map(Into::into).collect(),
         ));
-        v.extend([Item::Cmd(Cmd::CopyPath), Item::Cmd(Cmd::Properties), Item::Line, Item::Cmd(Cmd::Trash)]);
+        v.push(Item::Cmd(Cmd::CopyPath));
+        if one.is_some_and(|e| self.has_past(&e.path)) {
+            v.push(Item::Cmd(Cmd::Past));
+        }
+        v.extend([Item::Cmd(Cmd::Properties), Item::Line, Item::Cmd(Cmd::Trash)]);
         Menu { at, items: v }
     }
 

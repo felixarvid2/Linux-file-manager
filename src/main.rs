@@ -12,6 +12,7 @@ mod geometry;
 mod icons;
 mod menu;
 mod palette;
+mod past;
 mod pictures;
 mod probe;
 mod show;

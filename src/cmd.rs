@@ -40,6 +40,7 @@ pub enum Cmd {
     Compress,
     Extract,
     Properties,
+    Past,
     QuickLook,
     Terminal,
     Bookmark,
@@ -110,6 +111,7 @@ impl Cmd {
             Cmd::Compress => ("Komprimera…", "Compress…", "package-x-generic-symbolic", ""),
             Cmd::Extract => ("Packa upp här", "Extract here", "folder-open-symbolic", "Ctrl+E"),
             Cmd::Properties => ("Egenskaper", "Properties", "document-properties-symbolic", "Alt+Enter"),
+            Cmd::Past => ("Tidigare versioner…", "Earlier versions…", "document-open-recent-symbolic", "Ctrl+Shift+H"),
             Cmd::QuickLook => ("Titta snabbt", "Quick look", "view-fullscreen-symbolic", tr("Mellanslag", "Space")),
             Cmd::Terminal => ("Öppna terminal här", "Open terminal here", "utilities-terminal-symbolic", "F4"),
             Cmd::Bookmark => ("Fäst i sidofältet", "Pin to sidebar", "pin-symbolic", "Ctrl+D"),
@@ -186,7 +188,7 @@ impl Cmd {
     }
 
     /// All of them, in the order the help shows them.
-    pub const ALL: [Cmd; 66] = [
+    pub const ALL: [Cmd; 67] = [
         Cmd::Palette,
         Cmd::Agent,
         Cmd::Path,
@@ -203,6 +205,7 @@ impl Cmd {
         Cmd::Run,
         Cmd::QuickLook,
         Cmd::Properties,
+        Cmd::Past,
         Cmd::NewFolder,
         Cmd::NewFile,
         Cmd::Gather,
@@ -314,6 +317,7 @@ pub fn for_key(key: &Key, m: Modifiers, split: bool) -> Option<Cmd> {
             ("t", false) => Cmd::NewTab,
             ("w", false) => Cmd::CloseTab,
             ("h", false) => Cmd::Hidden,
+            ("h", true) => Cmd::Past,
             ("r", false) => Cmd::Reload,
             ("1", false) => Cmd::Grid,
             ("2", false) => Cmd::List,

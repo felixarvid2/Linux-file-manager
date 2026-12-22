@@ -22,7 +22,7 @@ use crate::tab::Location;
 use crate::view::drive_icon;
 
 /// A page of text with its colours.
-fn page<'a>(lines: &'a [Vec<([u8; 3], String)>], more: bool, size: f32, max: usize) -> Element<'a, Message> {
+pub fn page<'a>(lines: &'a [Vec<([u8; 3], String)>], more: bool, size: f32, max: usize) -> Element<'a, Message> {
     let look = Look::now();
     let mut c = column::with_capacity(lines.len().min(max));
     for l in lines.iter().take(max) {
@@ -41,7 +41,7 @@ fn page<'a>(lines: &'a [Vec<([u8; 3], String)>], more: bool, size: f32, max: usi
     c.into()
 }
 
-fn listing<'a>(look: Look, v: &'a [(String, u64)], more: bool, max: usize) -> Element<'a, Message> {
+pub fn listing<'a>(look: Look, v: &'a [(String, u64)], more: bool, max: usize) -> Element<'a, Message> {
     let mut c = column::with_capacity(v.len().min(max) + 1).spacing(3);
     for (n, s) in v.iter().take(max) {
         let mut r = row::with_capacity(2).push(small(n.as_str()).width(Length::Fill)).spacing(8);

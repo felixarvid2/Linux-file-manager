@@ -36,6 +36,7 @@ Ctrl+S.
 | Karta över vad som tar plats | Filelight, Baobab | Ctrl+4 |
 | Byt namn på många filer, med förhandsvisning | Thunar | F2 |
 | Ångra och gör om, även efter papperskorgen | Nautilus | Ctrl+Z |
+| Tidigare versioner av en fil eller mapp, med vad som skiljer | Tidsmaskinen i macOS, Windows, Dolphin och Snapper | Ctrl+Shift+H |
 | Gå till mapp, fil eller kommando med några bokstäver | Yazi (zoxide), kodredigerare | Ctrl+K |
 | Skriv för att filtrera; sök i undermappar och i innehåll | Dolphin, Nautilus | Ctrl+F |
 | Fråga AI-agenten om det du ser, och få förslag att godkänna | | Ctrl+J |
@@ -55,6 +56,26 @@ Alla kortkommandon visas med F1.
   ingen plats förrän något ändras.
 - Bara *Radera för alltid* och *Töm papperskorgen* går inte att ångra. De frågar
   först.
+
+## Tidigare versioner
+
+![En packlista som den var tidigare idag, med raderna som är borta och de som är nya](docs/tidigare.png)
+
+Högerklicka på en fil eller mapp och välj *Tidigare versioner…*, eller tryck
+Ctrl+Shift+H.
+
+- **En fil** visas en gång för varje gång den ändrats. För text syns vad som
+  skiljer från idag, och bilder visas då och nu bredvid varandra.
+- **En mapp** visas som den var, med det som är borttaget och ändrat överst.
+  Gå vidare in i mappar och filer därifrån, även sådana som inte finns längre.
+- **Återställ** lägger tillbaka filen. Den som finns idag hamnar i
+  papperskorgen, och Ctrl+Z ångrar. *Spara bredvid* rör den inte alls utan
+  lägger en kopia intill med datumet i namnet.
+
+Det här behöver ögonblicksbilder av hemmappen och en liten hjälpare som visar
+dem. [LFS-bygget](https://github.com/felixarvid2/LFS) har båda. På andra
+datorer syns ingenting av det. Hur hjälparen svarar står i
+[`crates/core/src/past.rs`](crates/core/src/past.rs).
 
 ## Agenten
 

@@ -18,6 +18,12 @@
   <content_rating type="oars-1.1"/>
   <provides><binary>hylla</binary><mediatype>inode/directory</mediatype></provides>
   <releases>
+    <release version="0.3.0" date="2026-12-22">
+      <description>
+        <p>See a file or folder as it was before, compare it with today and put it back. Needs hourly snapshots of the home folder, as the LFS build has.</p>
+        <p xml:lang="sv">Se en fil eller mapp som den var förut, jämför med idag och återställ. Behöver ögonblicksbilder av hemmappen varje timme, som LFS-bygget har.</p>
+      </description>
+    </release>
     <release version="0.2.0" date="2026-12-22">
       <description>
         <p>Ask the AI agent about the files you see, and choose which of its suggestions to carry out. Search by kind, date and size.</p>

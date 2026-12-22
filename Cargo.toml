@@ -2,7 +2,7 @@
 members = [".", "crates/core"]
 
 [workspace.package]
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/felixarvid2/Linux-file-manager"
@@ -33,6 +33,9 @@ git = "https://github.com/pop-os/libcosmic"
 rev = "be7937d5c2495d002311709d0e68c3f8f845265a"
 default-features = false
 features = ["advanced-shaping", "dbus-config", "markdown", "multi-window", "tokio", "wayland", "winit"]
+
+[dev-dependencies]
+tempfile = "3.27.0"
 
 [features]
 default = ["wgpu"]

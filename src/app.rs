@@ -34,6 +34,7 @@ use crate::dialogs::{Dialog, DialogMessage, NameFor};
 use crate::geometry::Dir;
 use crate::menu::Menu;
 use crate::palette::{Palette, PaletteMessage};
+use crate::past::{Past, PastMessage};
 use crate::pictures::{self, Pictures, Pixels, Want};
 use crate::tab::{Find, FindMode, Location, Pane, Tab};
 use crate::udisks::{self, Volume};
@@ -128,6 +129,7 @@ pub enum Message {
     Palette(PaletteMessage),
     Agent(AgentMessage),
     Dialog(DialogMessage),
+    Past(PastMessage),
     Settings(Setting),
     ConfigFile(Config),
 }
@@ -198,6 +200,7 @@ pub enum Overlay {
     Palette(Palette),
     Dialog(Box<Dialog>),
     Quick,
+    Past(Box<Past>),
     /// The sidebar, on top of the files in a narrow window.
     Sidebar,
 }
@@ -231,6 +234,8 @@ pub struct App {
     pub actions: Vec<actions::Action>,
     pub overlay: Option<Overlay>,
     pub agent: Agent,
+    /// This computer has snapshots of the home directory.
+    pub past_here: bool,
     /// When what lies on top, and what is said, came up.
     pub opened: Instant,
     pub told: Instant,
@@ -367,6 +372,7 @@ impl Application for App {
             actions: vec![],
             overlay: None,
             agent: Agent::new(),
+            past_here: hylla_core::past::here(),
             dragging: false,
             over_place: None,
             cut: HashSet::new(),
@@ -524,6 +530,19 @@ impl App {
 
     fn find_tab(&mut self, id: u64, generation: u64) -> Option<&mut Tab> {
         self.panes.iter_mut().flat_map(|p| &mut p.tabs).find(|t| t.id == id && t.generation == generation)
+    }
+
+    pub fn next_turn(&mut self) -> u64 {
+        self.id()
+    }
+
+    /// Whether there is anything for a command to work with on this computer.
+    pub fn has(&self, c: Cmd) -> bool {
+        match c {
+            Cmd::Agent => self.agent.here,
+            Cmd::Past => self.past_here,
+            _ => true,
+        }
     }
 
     fn id(&mut self) -> u64 {
@@ -1489,6 +1508,7 @@ impl App {
             Message::Palette(m) => return self.palette_update(m),
             Message::Agent(m) => return self.agent_update(m),
             Message::Dialog(m) => return self.dialog_update(m),
+            Message::Past(m) => return self.past_update(m),
             Message::Settings(s) => {
                 match s {
                     Setting::SingleClick(v) => self.config.single_click = v,
@@ -1929,6 +1949,7 @@ impl App {
                     _ => Task::none(),
                 };
             }
+            Some(Overlay::Past(_)) => return self.past_key(named),
             Some(Overlay::Quick) if named == Some(Named::Escape) || space => {
                 self.overlay = None;
                 return Task::none();
@@ -2221,6 +2242,17 @@ impl App {
                 if !v.is_empty() {
                     let (d, t) = Dialog::properties(v);
                     return Task::batch([self.ask(d), t]);
+                }
+            }
+            Cmd::Past => {
+                let p = match &chosen[..] {
+                    _ if in_trash => None,
+                    [one] => Some(one.clone()),
+                    [] => self.dir(),
+                    _ => None,
+                };
+                if let Some(p) = p {
+                    return self.start_past(p);
                 }
             }
             Cmd::QuickLook => {

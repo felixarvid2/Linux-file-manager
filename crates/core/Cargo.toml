@@ -19,9 +19,10 @@ mime_guess = "2.0.5"
 percent-encoding = "2.3.2"
 png = "0.18.1"
 regex = "1.13.2"
-rustix = { version = "1.1.7", features = ["fs", "process", "mount"] }
+rustix = { version = "1.1.7", features = ["fs", "process", "mount", "net"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
+similar = "2.7"
 syntect = { version = "5.3.0", default-features = false, features = ["default-fancy"] }
 tar = "0.4.47"
 toml = "1.2.3"

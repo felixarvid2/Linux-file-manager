@@ -183,7 +183,7 @@ impl App {
                 }
             }
         }
-        for c in Cmd::ALL.into_iter().filter(|c| *c != Cmd::Palette && (*c != Cmd::Agent || self.agent.here)) {
+        for c in Cmd::ALL.into_iter().filter(|c| *c != Cmd::Palette && self.has(*c)) {
             let s = if q.is_empty() { None } else { fuzzy::score(q, c.label()) };
             if let Some(s) = s {
                 scored.push((

@@ -487,7 +487,7 @@ impl App {
                 let label = if *busy { tr("Låser upp…", "Unlocking…") } else { tr("Lås upp", "Unlock") };
                 (430.0, c.push(buttons(look, label, false, !*busy)).into())
             }
-            Dialog::Shortcuts => (760.0, shortcuts_view(look, room - 190.0, self.agent.here)),
+            Dialog::Shortcuts => (760.0, shortcuts_view(look, room - 190.0, |c| self.has(c))),
             Dialog::Settings => (520.0, self.settings_view(look, room - 156.0)),
         };
         let card = container(body).padding(24).max_width(width).max_height(room).class(look.floating(look.l));
@@ -863,7 +863,7 @@ fn input<'a>(hint: &'a str, value: &'a str, on: fn(String) -> DialogMessage) -> 
     text_input::text_input(hint, value).on_input(move |s| say(on(s))).on_submit(|_| say(DialogMessage::Submit)).width(Length::Fill)
 }
 
-fn plain<'a>(look: Look, label: &'a str, m: Message) -> Element<'a, Message> {
+pub fn plain<'a>(look: Look, label: &'a str, m: Message) -> Element<'a, Message> {
     button::custom(line(label).width(Length::Shrink))
         .padding([9, 16])
         .class(look.colored(look.hover, look.press, look.press, look.text, look.m))
@@ -871,7 +871,7 @@ fn plain<'a>(look: Look, label: &'a str, m: Message) -> Element<'a, Message> {
         .into()
 }
 
-fn strong<'a>(look: Look, label: &'a str, danger: bool, m: Option<Message>) -> Element<'a, Message> {
+pub fn strong<'a>(look: Look, label: &'a str, danger: bool, m: Option<Message>) -> Element<'a, Message> {
     let (c, ink) = if danger { (Color::from_rgb8(0xC8, 0x32, 0x3C), Color::WHITE) } else { (look.accent, look.on_accent) };
     button::custom(line(label).width(Length::Shrink).font(cosmic::font::semibold()))
         .padding([9, 18])
@@ -881,7 +881,7 @@ fn strong<'a>(look: Look, label: &'a str, danger: bool, m: Option<Message>) -> E
 }
 
 /// One of several, or something that is on or off.
-fn choice<'a>(look: Look, label: impl Into<std::borrow::Cow<'a, str>> + 'a, on: bool, m: Message) -> button::Button<'a, Message> {
+pub fn choice<'a>(look: Look, label: impl Into<std::borrow::Cow<'a, str>> + 'a, on: bool, m: Message) -> button::Button<'a, Message> {
     button::custom(line(label).width(Length::Shrink)).padding([6, 13]).class(look.flat(on, look.s)).on_press(m)
 }
 
@@ -1007,9 +1007,8 @@ fn batch_view<'a>(look: Look, rule: &'a Rule, plan: &'a Result<Vec<Line>, String
         .into()
 }
 
-fn shortcuts_view<'a>(look: Look, room: f32, agent: bool) -> Element<'a, Message> {
-    let all: Vec<Cmd> =
-        Cmd::ALL.into_iter().chain([Cmd::Shortcuts]).filter(|c| !c.keys().is_empty() && (agent || *c != Cmd::Agent)).collect();
+fn shortcuts_view<'a>(look: Look, room: f32, has: impl Fn(Cmd) -> bool) -> Element<'a, Message> {
+    let all: Vec<Cmd> = Cmd::ALL.into_iter().chain([Cmd::Shortcuts]).filter(|c| !c.keys().is_empty() && has(*c)).collect();
     let half = all.len().div_ceil(2);
     let part = |v: &[Cmd]| {
         let mut c = column::with_capacity(v.len()).spacing(5).width(Length::Fill);

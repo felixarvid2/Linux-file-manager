@@ -160,6 +160,8 @@ pub fn rename_noreplace(from: &Path, to: &Path) -> io::Result<()> {
 struct Worker<'a> {
     progress: &'a Progress,
     policy: OnConflict,
+    /// Files that are the same as those there already are left alone.
+    leave_same: bool,
     created: Vec<PathBuf>,
     moved: Vec<(PathBuf, PathBuf)>,
     /// Replaced files that went to the trash.
@@ -174,6 +176,7 @@ impl<'a> Worker<'a> {
         Self {
             progress,
             policy,
+            leave_same: false,
             created: Vec::new(),
             moved: Vec::new(),
             replaced: Vec::new(),
@@ -231,7 +234,13 @@ impl<'a> Worker<'a> {
     /// are folders and the contents should be put together.
     fn target(&mut self, src: &Path, to: PathBuf) -> io::Result<Option<(PathBuf, bool)>> {
         let Ok(there) = to.symlink_metadata() else { return Ok(Some((to, false))) };
-        if same_place(src, &to) {
+        if self.leave_same {
+            let m = src.symlink_metadata()?;
+            if m.is_file() && there.is_file() && m.len() == there.len() && m.modified().ok() == there.modified().ok() {
+                self.progress.done.fetch_add(m.len(), Relaxed);
+                return Ok(None);
+            }
+        } else if same_place(src, &to) {
             return Ok(Some((free_copy_name(&to), false)));
         }
         match self.policy {
@@ -514,6 +523,32 @@ pub fn copy(sources: &[PathBuf], dest: &Path, policy: OnConflict, progress: &Pro
         }
         Ok(())
     })
+}
+
+/// Copies each earlier version to exactly the path it is to have, and makes
+/// the folder it was in if that is gone. What is there goes to the trash;
+/// what is in a folder besides the earlier files stays.
+pub fn put_back(items: &[(PathBuf, PathBuf)], progress: &Progress) -> Outcome {
+    progress.total.store(items.iter().map(|i| tree_size(&i.0)).sum::<u64>().max(1), Relaxed);
+    let mut w = Worker::new(progress, OnConflict::Replace);
+    w.leave_same = true;
+    for (src, to) in items {
+        if progress.cancelled.load(Relaxed) {
+            break;
+        }
+        let r = to.parent().map_or(Ok(()), |d| w.make_folder(d)).and_then(|()| w.target(src, to.clone()));
+        match r {
+            Ok(Some((to, merge))) => {
+                w.copy(src, &to, merge, true, &mut Vec::new());
+                if exists(&to) {
+                    w.results.push(to);
+                }
+            }
+            Ok(None) => w.results.push(to.clone()),
+            Err(e) => w.fail(to, &e),
+        }
+    }
+    w.finish()
 }
 
 pub fn move_files(sources: &[PathBuf], dest: &Path, policy: OnConflict, progress: &Progress) -> Outcome {

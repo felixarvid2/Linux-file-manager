@@ -251,6 +251,13 @@ fn human_time_at(t: SystemTime, now: &jiff::Zoned) -> String {
     if z.year() == now.year() { format!("{} {month} {clock}", z.day()) } else { format!("{} {month} {}", z.day(), z.year()) }
 }
 
+/// For a file name: "22 dec 14.03".
+pub fn short_time(t: SystemTime) -> String {
+    let Some(z) = zoned(t, jiff::tz::TimeZone::system()) else { return String::new() };
+    let month = if sv() { MONTHS_SV } else { MONTHS_EN }[z.month() as usize - 1];
+    format!("{} {} {:02}.{:02}", z.day(), month.to_lowercase(), z.hour(), z.minute())
+}
+
 /// The full date for the details panel: 2026-12-22 14:03.
 pub fn full_time(t: SystemTime) -> String {
     zoned(t, jiff::tz::TimeZone::system())

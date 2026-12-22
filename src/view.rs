@@ -408,6 +408,7 @@ impl App {
                 Message::Dialog(crate::dialogs::DialogMessage::Close),
                 0.35,
             ),
+            Overlay::Past(p) => dim(fall(p.view(self), 14.0 * (1.0 - t)), Message::Dialog(crate::dialogs::DialogMessage::Close), 0.45),
             Overlay::Quick => dim(fall(self.quick_look(), 18.0 * (1.0 - t)), Message::Dialog(crate::dialogs::DialogMessage::Close), 0.62),
         }
     }
