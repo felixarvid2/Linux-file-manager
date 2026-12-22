@@ -1,0 +1,31 @@
+[Desktop Entry]
+Type=Application
+Name=Hylla
+GenericName=File Manager
+GenericName[sv]=Filhanterare
+Comment=Find, look at and move your files
+Comment[sv]=Hitta, titta på och flytta dina filer
+Exec=hylla %U
+Icon=se.hylla.Hylla
+Terminal=false
+StartupNotify=true
+Categories=System;FileTools;FileManager;
+Keywords=files;folders;explorer;browser;disk;usage;finder;
+Keywords[sv]=filer;mappar;utforskare;kataloger;disk;diskutrymme;
+MimeType=inode/directory;
+Actions=new-window;recent;trash;
+
+[Desktop Action new-window]
+Name=New window
+Name[sv]=Nytt fönster
+Exec=hylla
+
+[Desktop Action recent]
+Name=Recent
+Name[sv]=Senaste
+Exec=hylla --recent
+
+[Desktop Action trash]
+Name=Trash
+Name[sv]=Papperskorgen
+Exec=hylla --trash

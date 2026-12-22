@@ -55,7 +55,16 @@ impl Frecency {
     fn best_at(&self, now: u64) -> Vec<PathBuf> {
         let score = |v: &Visit| {
             let age = now.saturating_sub(v.last);
-            v.rank * if age < 3600 { 4.0 } else if age < 86_400 { 2.0 } else if age < 604_800 { 0.5 } else { 0.25 }
+            v.rank
+                * if age < 3600 {
+                    4.0
+                } else if age < 86_400 {
+                    2.0
+                } else if age < 604_800 {
+                    0.5
+                } else {
+                    0.25
+                }
         };
         let mut v: Vec<_> = self.map.iter().map(|(p, v)| (score(v), p)).collect();
         v.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1.cmp(b.1)));

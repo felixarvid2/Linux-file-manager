@@ -73,6 +73,14 @@ impl Look {
         }
     }
 
+    /// The colour, nearer to that of the text if it is too close to the card's
+    /// to be read: comments in code are often very faint.
+    pub fn readable(self, c: Color) -> Color {
+        let gray = |c: Color| 0.3 * c.r + 0.59 * c.g + 0.11 * c.b;
+        let lacking = 0.42 - (gray(c) - gray(self.card)).abs();
+        if lacking > 0.0 { mix(c, self.text, (lacking * 1.6).min(0.6)) } else { c }
+    }
+
     /// The same colour to look at, on a card, but not see-through.
     pub fn solid(self, c: Color) -> Color {
         mix(self.card, Color { a: 1.0, ..c }, c.a)
@@ -103,11 +111,7 @@ impl Look {
             icon_color: Some(text),
             background: Some(Background::Color(color)),
             border: Border { color: line, width: 1.0, radius: radius.into() },
-            shadow: Shadow {
-                color: Color { a: shadow, ..Color::BLACK },
-                offset: Vector::new(0.0, 10.0),
-                blur_radius: 36.0,
-            },
+            shadow: Shadow { color: Color { a: shadow, ..Color::BLACK }, offset: Vector::new(0.0, 10.0), blur_radius: 36.0 },
             snap: true,
         })
     }
@@ -156,17 +160,8 @@ impl Look {
 }
 
 /// A square button with an icon, and what it does (and its keys) as a tip.
-pub fn icon_button<'a, M: Clone + 'static>(
-    look: Look,
-    icon: &'static str,
-    tip: String,
-    on: bool,
-    message: Option<M>,
-) -> Element<'a, M> {
-    let b = button::custom(art::icon(icon, 16))
-        .padding(8)
-        .class(look.flat(on, look.m))
-        .on_press_maybe(message);
+pub fn icon_button<'a, M: Clone + 'static>(look: Look, icon: &'static str, tip: String, on: bool, message: Option<M>) -> Element<'a, M> {
+    let b = button::custom(art::icon(icon, 16)).padding(8).class(look.flat(on, look.m)).on_press_maybe(message);
     widget::tooltip(b, text::caption(tip), widget::tooltip::Position::Bottom).into()
 }
 

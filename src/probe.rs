@@ -91,16 +91,7 @@ impl<Message: Clone> Widget<Message, Theme, Renderer> for Probe<'_, Message> {
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
-        self.content.as_widget_mut().update(
-            &mut tree.children[0],
-            event,
-            inner(layout),
-            cursor,
-            renderer,
-            clipboard,
-            shell,
-            viewport,
-        );
+        self.content.as_widget_mut().update(&mut tree.children[0], event, inner(layout), cursor, renderer, clipboard, shell, viewport);
         let state = tree.state.downcast_mut::<State>();
         let bounds = layout.bounds();
         if let Some(cell) = self.place {

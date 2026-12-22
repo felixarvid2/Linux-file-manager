@@ -69,17 +69,12 @@ pub fn create(paths: &[PathBuf], dest: &Path, format: Format, progress: &Progres
     let size = |p: &Path| p.symlink_metadata().ok().filter(fs::Metadata::is_file).map_or(0, |m| m.len());
     progress.total.store(files.iter().map(|(p, _)| size(p)).sum::<u64>().max(1), Relaxed);
     let tmp = dest.with_file_name(format!(".hylla-{}.arkiv", std::process::id()));
-    let result = write(&files, &tmp, format, progress)
-        .and_then(|()| crate::ops::rename_noreplace(&tmp, dest).map_err(message));
+    let result = write(&files, &tmp, format, progress).and_then(|()| crate::ops::rename_noreplace(&tmp, dest).map_err(message));
     if let Err(e) = result {
         let _ = fs::remove_file(&tmp);
         return if progress.cancelled.load(Relaxed) { Ok(Outcome::default()) } else { Err(e) };
     }
-    Ok(Outcome {
-        change: Some(Change::Created(vec![dest.to_path_buf()])),
-        errors: vec![],
-        results: vec![dest.to_path_buf()],
-    })
+    Ok(Outcome { change: Some(Change::Created(vec![dest.to_path_buf()])), errors: vec![], results: vec![dest.to_path_buf()] })
 }
 
 fn write(files: &[(PathBuf, PathBuf)], tmp: &Path, format: Format, progress: &Progress) -> Result<(), String> {

@@ -67,9 +67,7 @@ fn parse(text: &str, home: &Path) -> Vec<Place> {
 /// Files in Templates, offered under "New".
 pub fn templates() -> Vec<PathBuf> {
     let Some(dir) = standard().into_iter().find(|p| p.role == Role::Templates) else { return Vec::new() };
-    let mut v: Vec<_> = fs::read_dir(dir.path)
-        .map(|d| d.flatten().map(|e| e.path()).filter(|p| p.is_file()).collect())
-        .unwrap_or_default();
+    let mut v: Vec<_> = fs::read_dir(dir.path).map(|d| d.flatten().map(|e| e.path()).filter(|p| p.is_file()).collect()).unwrap_or_default();
     v.sort();
     v
 }

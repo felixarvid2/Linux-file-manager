@@ -81,16 +81,9 @@ pub fn status(dir: &Path) -> Option<Info> {
     let root = root(dir)?;
     if runs_programs(&root) {
         let head = git(&root, &["symbolic-ref", "--short", "HEAD"])?;
-        return Some(Info {
-            branch: String::from_utf8_lossy(&head).trim().into(),
-            root,
-            ..Info::default()
-        });
+        return Some(Info { branch: String::from_utf8_lossy(&head).trim().into(), root, ..Info::default() });
     }
-    let out = git(
-        &root,
-        &["status", "--porcelain=v1", "-z", "--branch", "--untracked-files=normal", "--ignore-submodules=all"],
-    )?;
+    let out = git(&root, &["status", "--porcelain=v1", "-z", "--branch", "--untracked-files=normal", "--ignore-submodules=all"])?;
     Some(parse(&root, &out))
 }
 

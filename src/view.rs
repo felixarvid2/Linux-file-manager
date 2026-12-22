@@ -65,13 +65,7 @@ pub fn dot<'a, M: 'a>(color: Color, size: f32) -> Element<'a, M> {
 }
 
 fn picture<'a, M: 'a>(p: &Pixels, w: f32, h: f32, radius: f32, opacity: f32) -> Element<'a, M> {
-    image(p.handle.clone())
-        .width(w)
-        .height(h)
-        .content_fit(ContentFit::Cover)
-        .border_radius([radius; 4])
-        .opacity(opacity)
-        .into()
+    image(p.handle.clone()).width(w).height(h).content_fit(ContentFit::Cover).border_radius([radius; 4]).opacity(opacity).into()
 }
 
 /// What follows the mouse in a drag.
@@ -90,13 +84,11 @@ fn drag_icon(kind: Kind, p: Option<Pixels>, name: &str, n: usize, color: Rgb) ->
         _ => svg(art::file(kind)).width(44.0).height(44.0).into(),
     };
     let label = if n > 1 { items(n) } else { name.to_string() };
-    container(
-        row::with_capacity(2).push(icon).push(line(label).width(Length::Shrink)).spacing(10).align_y(Vertical::Center),
-    )
-    .padding([8, 14, 8, 10])
-    .max_width(280.0)
-    .class(look.framed(look.float_color(), look.m, look.accent, 1.5))
-    .into()
+    container(row::with_capacity(2).push(icon).push(line(label).width(Length::Shrink)).spacing(10).align_y(Vertical::Center))
+        .padding([8, 14, 8, 10])
+        .max_width(280.0)
+        .class(look.framed(look.float_color(), look.m, look.accent, 1.5))
+        .into()
 }
 
 impl App {
@@ -124,8 +116,12 @@ impl App {
         let (w, h) = p.fit(size, size);
         let look = Look::now();
         // Without a frame, a white page would have no edge on a white card
-        let frame = container(picture(p, w, h, (size / 20.0).clamp(3.0, 8.0), opacity))
-            .class(look.framed(look.press, (size / 20.0).clamp(3.0, 8.0), look.line, 1.0));
+        let frame = container(picture(p, w, h, (size / 20.0).clamp(3.0, 8.0), opacity)).class(look.framed(
+            look.press,
+            (size / 20.0).clamp(3.0, 8.0),
+            look.line,
+            1.0,
+        ));
         let body: Element<'a, Message> = if e.kind == Kind::Video && size >= 40.0 {
             let badge = (size * 0.3).clamp(18.0, 44.0);
             stack![
@@ -153,7 +149,11 @@ impl App {
         let tab = self.tab();
         let b = |c: Cmd, on: bool, can: bool| icon_button(look, c.icon(), tip(c), on, can.then_some(Message::Do(c)));
         vec![
-            b(Cmd::Sidebar, self.config.show_sidebar, true),
+            b(
+                Cmd::Sidebar,
+                if self.content.get().width < NARROW { matches!(self.overlay, Some(Overlay::Sidebar)) } else { self.config.show_sidebar },
+                true,
+            ),
             b(Cmd::Back, false, !tab.back.is_empty()),
             b(Cmd::Forward, false, !tab.forward.is_empty()),
             b(Cmd::Up, false, tab.location.dir().is_some_and(|d| d.parent().is_some())),
@@ -216,7 +216,13 @@ impl App {
             let home = config::home();
             for a in d.ancestors() {
                 let root = a.parent().is_none();
-                let icon = if a == home { Some("user-home-symbolic") } else if root { Some("drive-harddisk-system-symbolic") } else { None };
+                let icon = if a == home {
+                    Some("user-home-symbolic")
+                } else if root {
+                    Some("drive-harddisk-system-symbolic")
+                } else {
+                    None
+                };
                 crumbs.push((icon, Location::Dir(a.into()).title(), Location::Dir(a.into())));
                 if a == home {
                     break;
@@ -234,19 +240,39 @@ impl App {
         let others = match (width >= NARROW, l == &Location::Home) {
             (true, false) => 580.0,
             (true, true) => 404.0,
-            (false, home) => if home || width < NARROW - 120.0 { 370.0 } else { 520.0 },
+            (false, home) => {
+                if home || width < NARROW - 120.0 {
+                    370.0
+                } else {
+                    520.0
+                }
+            }
         };
         let room = (width - others).clamp(110.0, 720.0);
-        let width = |c: &(Option<&str>, String, Location)| c.1.chars().count().min(28) as f32 * 7.6 + if c.0.is_some() { 58.0 } else { 34.0 };
+        let width =
+            |c: &(Option<&str>, String, Location)| c.1.chars().count().min(28) as f32 * 7.6 + if c.0.is_some() { 58.0 } else { 34.0 };
         let mut used = 40.0;
-        let keep = crumbs.iter().rev().take_while(|c| { used += width(c); used <= room }).count().max(1);
+        let keep = crumbs
+            .iter()
+            .rev()
+            .take_while(|c| {
+                used += width(c);
+                used <= room
+            })
+            .count()
+            .max(1);
         let hidden = crumbs.len() - keep;
         let mut r = row::with_capacity(12).align_y(Vertical::Center);
         let sep = || container(tinted("go-next-symbolic", 10, look.faint)).padding([0, 1]);
         if hidden > 0 {
             let (_, _, to) = &crumbs[hidden - 1];
             r = r
-                .push(button::custom(line("…").width(Length::Shrink)).padding([5, 8]).class(look.flat(false, look.s)).on_press(Message::Go(to.clone())))
+                .push(
+                    button::custom(line("…").width(Length::Shrink))
+                        .padding([5, 8])
+                        .class(look.flat(false, look.s))
+                        .on_press(Message::Go(to.clone())),
+                )
                 .push(sep());
         }
         let last = crumbs.len() - 1;
@@ -289,7 +315,7 @@ impl App {
         for i in 0..self.panes.len() {
             main = main.push(self.pane(i));
         }
-        if self.config.show_preview && !narrow && self.tab().location != Location::Home {
+        if self.panel_seen() {
             main = main.push(container(self.preview_panel()).width(PREVIEW).height(Length::Fill));
         }
         let mut above = vec![main.height(Length::Fill).into()];
@@ -307,6 +333,10 @@ impl App {
         probe(stack(layers).width(Length::Fill).height(Length::Fill)).place(&self.content).resized(Message::Resized).into()
     }
 
+    fn panel_seen(&self) -> bool {
+        self.config.show_preview && self.content.get().width >= NARROW && self.tab().location != Location::Home
+    }
+
     /// Just above the status line.
     fn toast_view<'a>(&'a self, t: &'a crate::app::Toast) -> Element<'a, Message> {
         let look = Look::now();
@@ -320,7 +350,13 @@ impl App {
         }
         r = r.push(icon_button(look, "window-close-symbolic", tr("Stäng", "Close").into(), false, Some(Message::HideToast(t.id))));
         let card = container(r).padding([6, 8, 6, 18]).class(look.floating(look.l));
-        container(opaque(card)).width(Length::Fill).height(Length::Fill).align_x(Horizontal::Center).align_y(Vertical::Bottom).padding([0, 12, 46, 12]).into()
+        container(opaque(card))
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .align_x(Horizontal::Center)
+            .align_y(Vertical::Bottom)
+            .padding([0, 12, 46, 12])
+            .into()
     }
 
     fn over<'a>(&'a self, o: &'a Overlay) -> Element<'a, Message> {
@@ -342,6 +378,11 @@ impl App {
             Overlay::Menu(m) => dim(self.menu(m), Message::CloseMenu, 0.0),
             Overlay::Palette(p) => dim(self.palette_view(p), Message::Dialog(crate::dialogs::DialogMessage::Close), 0.28),
             Overlay::Dialog(d) => dim(self.dialog_view(d), Message::Nothing, 0.35),
+            Overlay::Sidebar => dim(
+                opaque(container(self.sidebar()).padding([8, 0, 8, 8]).height(Length::Fill).class(look.floating(look.l))),
+                Message::Dialog(crate::dialogs::DialogMessage::Close),
+                0.35,
+            ),
             Overlay::Quick => dim(self.quick_look(), Message::Dialog(crate::dialogs::DialogMessage::Close), 0.62),
         }
     }
@@ -353,8 +394,14 @@ impl App {
         let here = &self.tab().location;
         let mut id = 1000;
         let mut v = column::with_capacity(32).spacing(2).padding([4, 12, 12, 0]);
-        let head = |s: &'static str| container(small(s).class(cosmic::theme::Text::Color(look.faint)).font(cosmic::font::semibold())).padding([14, 10, 4, 12]);
-        let mut item = |icon: Element<'static, Message>, name: String, to: Location, extra: Option<Element<'static, Message>>, below: Option<Element<'static, Message>>| {
+        let head = |s: &'static str| {
+            container(small(s).class(cosmic::theme::Text::Color(look.faint)).font(cosmic::font::semibold())).padding([14, 10, 4, 12])
+        };
+        let mut item = |icon: Element<'static, Message>,
+                        name: String,
+                        to: Location,
+                        extra: Option<Element<'static, Message>>,
+                        below: Option<Element<'static, Message>>| {
             id += 1;
             let on = *here == to || self.over_place.as_ref() == Some(&to);
             let mut label = line(name).width(Length::Fill);
@@ -378,7 +425,8 @@ impl App {
 
         v = v.push(item(sign("go-home-symbolic"), Location::Home.title(), Location::Home, None, None));
         v = v.push(item(sign("document-open-recent-symbolic"), Location::Recent.title(), Location::Recent, None, None));
-        let count = (self.trash_count > 0).then(|| small(self.trash_count.to_string()).class(cosmic::theme::Text::Color(look.faint)).into());
+        let count =
+            (self.trash_count > 0).then(|| small(self.trash_count.to_string()).class(cosmic::theme::Text::Color(look.faint)).into());
         let bin = if self.trash_count > 0 { "user-trash-full-symbolic" } else { "user-trash-symbolic" };
         v = v.push(item(sign(bin), Location::Trash.title(), Location::Trash, count, None));
 
@@ -406,7 +454,9 @@ impl App {
                     .push(small(human_size(volume.size)).class(cosmic::theme::Text::Color(look.faint)))
                     .spacing(11)
                     .align_y(Vertical::Center);
-                v = v.push(button::custom(r).width(Length::Fill).padding([8, 12]).class(look.flat(false, look.m)).on_press(Message::Mount(volume)));
+                v = v.push(
+                    button::custom(r).width(Length::Fill).padding([8, 12]).class(look.flat(false, look.m)).on_press(Message::Mount(volume)),
+                );
                 continue;
             };
             let eject = d.volume.clone().filter(|v| v.ejectable).map(|v| {
@@ -457,7 +507,7 @@ impl App {
             .width(Length::Fill)
             .height(Length::Fill)
             .padding(1.5)
-            .class(look.framed(look.card, look.l, border, 1.5))
+            .class(look.framed(look.card, look.l, border, if border.a > 0.0 { 1.5 } else { 0.0 }))
             .into()
     }
 
@@ -574,8 +624,12 @@ impl App {
         .into()
     }
 
-    fn drag_files(&self, tab: &Tab) -> Files {
-        Files { paths: if tab.location == Location::Trash { vec![] } else { tab.selected_paths() }, cut: false }
+    fn drag_files(&self, tab: &Tab, held: &Path) -> Files {
+        let paths = match tab.location {
+            Location::Trash => vec![],
+            _ => tab.held_with(held).iter().map(|e| e.path.clone()).collect(),
+        };
+        Files { paths, cut: false }
     }
 
     /// Grid, list or map: the files that can be seen, in the widget that
@@ -606,8 +660,8 @@ impl App {
                 (k, e)
             })
             .collect();
-        let first = move || {
-            let v = tab.selection();
+        let first = move |held: &Path| {
+            let v = tab.held_with(held);
             let e = v.first().copied();
             drag_icon(
                 e.map_or(Kind::Other, |e| e.kind),
@@ -621,7 +675,7 @@ impl App {
             .min_height(size.height)
             .band_color(look.accent)
             .tick(tab.view == View::Grid && !tab.map)
-            .drag(move || self.drag_files(tab), first);
+            .drag(|i| tab.shown.get(i).map(|e| e.path.clone()), move |p| self.drag_files(tab, p), first);
         let list = widget::scrollable(area)
             .id(files_id(i))
             .width(Length::Fill)
@@ -658,11 +712,7 @@ impl App {
             .push(container(under).max_width(r.width - 12.0))
             .align_x(Horizontal::Center)
             .width(Length::Fill);
-        let card = container(body)
-            .padding([10, 6, 4, 6])
-            .width(r.width)
-            .height(r.height)
-            .class(s.class(look, look.m));
+        let card = container(body).padding([10, 6, 4, 6]).width(r.width).height(r.height).class(s.class(look, look.m));
         if !(s.hovered || s.selected) || self.dragging {
             return card.into();
         }
@@ -708,13 +758,7 @@ impl App {
         if cols.modified {
             row = row.push(cell(e.modified.map(human_time).unwrap_or_default(), TIME_W));
         }
-        container(row)
-            .padding([0, 12])
-            .width(r.width)
-            .height(r.height)
-            .align_y(Vertical::Center)
-            .class(s.class(look, look.s))
-            .into()
+        container(row).padding([0, 12]).width(r.width).height(r.height).align_y(Vertical::Center).class(s.class(look, look.s)).into()
     }
 
     /// A piece of the map of what takes up space.
@@ -729,7 +773,11 @@ impl App {
         let mut words = column::with_capacity(2);
         if r.width > 54.0 && r.height > 26.0 {
             let large = r.width > 160.0 && r.height > 90.0;
-            let name = line(e.name.as_str()).class(cosmic::theme::Text::Color(ink)).font(cosmic::font::semibold()).size(if large { 16.0 } else { 13.0 });
+            let name = line(e.name.as_str()).class(cosmic::theme::Text::Color(ink)).font(cosmic::font::semibold()).size(if large {
+                16.0
+            } else {
+                13.0
+            });
             let mut head = row::with_capacity(2).spacing(7).align_y(Vertical::Center);
             if e.is_dir() && r.width > 90.0 {
                 head = head.push(tinted("folder-symbolic", if large { 16 } else { 13 }, ink));
@@ -739,11 +787,11 @@ impl App {
         if r.width > 54.0 && r.height > 46.0 {
             words = words.push(small(human_size(e.size)).class(cosmic::theme::Text::Color(alpha(ink, 0.75))));
         }
-        let tile = container(words)
-            .padding([7, 10])
-            .width((r.width - 3.0).max(1.0))
-            .height((r.height - 3.0).max(1.0))
-            .class(look.shaded(ground, to, look.s.min(r.width / 4.0).min(r.height / 4.0)));
+        let tile = container(words).padding([7, 10]).width((r.width - 3.0).max(1.0)).height((r.height - 3.0).max(1.0)).class(look.shaded(
+            ground,
+            to,
+            look.s.min(r.width / 4.0).min(r.height / 4.0),
+        ));
         if s.selected || s.drop {
             let frame = look.framed(Color::TRANSPARENT, look.s, look.accent, 3.0);
             return stack![tile, container(gap((r.width - 3.0).max(1.0), (r.height - 3.0).max(1.0))).class(frame)].into();
@@ -806,15 +854,15 @@ impl App {
                     (k, self.column_item(tab, e, g.rect(k), s))
                 })
                 .collect();
-            let icon = move || {
-                let v = tab.selection();
+            let icon = move |held: &Path| {
+                let v = tab.held_with(held);
                 let e = v.first().copied();
                 drag_icon(e.map_or(Kind::Other, |e| e.kind), None, e.map_or("", |e| &e.name), v.len(), self.folder_color())
             };
             Area::new(drawn, g, n, 100 + i as u128 * 16, move |e| Message::Files(i, e))
                 .min_height(size.height)
                 .band_color(look.accent)
-                .drag(move || self.drag_files(tab), icon)
+                .drag(|i| tab.shown.get(i).map(|e| e.path.clone()), move |p| self.drag_files(tab, p), icon)
         };
         r = r.push(
             widget::scrollable(area)
@@ -826,7 +874,7 @@ impl App {
         );
         if let Some((d, v)) = next.as_deref().and_then(read) {
             r = r.push(edge()).push(side(left.len(), d, v, None));
-        } else if tab.size.get().width - w * (left.len() + 1) as f32 > 40.0 {
+        } else if tab.size.get().width - w * (left.len() + 1) as f32 > 40.0 && !self.panel_seen() {
             r = r.push(edge()).push(container(self.column_preview(tab)).center_x(w - 1.0).padding([24, 16]));
         }
         r.height(Length::Fill).into()
@@ -842,7 +890,9 @@ impl App {
             .push(self.entry_icon(one, size, false))
             .push(gap(1.0, 8.0))
             .push(text::heading(one.name.clone()).align_x(Horizontal::Center).wrapping(Wrapping::WordOrGlyph))
-            .push(small(format!("{} · {}", one.kind.label(), one.detail())).class(cosmic::theme::Text::Color(look.dim)).width(Length::Shrink))
+            .push(
+                small(format!("{} · {}", one.kind.label(), one.detail())).class(cosmic::theme::Text::Color(look.dim)).width(Length::Shrink),
+            )
             .push(small(one.modified.map(human_time).unwrap_or_default()).class(cosmic::theme::Text::Color(look.dim)).width(Length::Shrink))
             .spacing(3)
             .align_x(Horizontal::Center)
@@ -893,10 +943,7 @@ impl App {
             }
             s
         };
-        let mut r = row::with_capacity(8)
-            .push(small(words).class(dim).width(Length::Fill))
-            .spacing(14)
-            .align_y(Vertical::Center);
+        let mut r = row::with_capacity(8).push(small(words).class(dim).width(Length::Fill)).spacing(14).align_y(Vertical::Center);
         let width = tab.size.get().width;
         if tab.map && width > 420.0 {
             // What the colours mean, with what takes the most space first
@@ -910,7 +957,13 @@ impl App {
             kinds.sort_by_key(|(_, n)| std::cmp::Reverse(*n));
             for (k, _) in kinds.into_iter().take(((width - 300.0) / 95.0) as usize) {
                 let c = if k == Kind::Folder { self.folder_color() } else { art::kind_color(k) };
-                r = r.push(row::with_capacity(2).push(dot(rgb(c), 9.0)).push(small(k.label()).class(dim).width(Length::Shrink)).spacing(5).align_y(Vertical::Center));
+                r = r.push(
+                    row::with_capacity(2)
+                        .push(dot(rgb(c), 9.0))
+                        .push(small(k.label()).class(dim).width(Length::Shrink))
+                        .spacing(5)
+                        .align_y(Vertical::Center),
+                );
             }
         }
         if let Some(g) = &tab.git
@@ -928,7 +981,11 @@ impl App {
                 s = format!("{s} ↓{}", g.behind);
             }
             r = r.push(
-                row::with_capacity(2).push(tinted("hylla:branch", 13, look.dim)).push(small(s).class(dim).width(Length::Shrink)).spacing(5).align_y(Vertical::Center),
+                row::with_capacity(2)
+                    .push(tinted("hylla:branch", 13, look.dim))
+                    .push(small(s).class(dim).width(Length::Shrink))
+                    .spacing(5)
+                    .align_y(Vertical::Center),
             );
         }
         let space = tab.location.dir().and_then(|d| {
@@ -980,9 +1037,7 @@ impl App {
         const CHIP: f32 = 168.0;
         let look = Look::now();
         let n = self.shelf.len();
-        let g = Geometry::Free(
-            (0..n).map(|i| Rectangle::new(Point::new(i as f32 * (CHIP + 6.0), 4.0), Size::new(CHIP, 48.0))).collect(),
-        );
+        let g = Geometry::Free((0..n).map(|i| Rectangle::new(Point::new(i as f32 * (CHIP + 6.0), 4.0), Size::new(CHIP, 48.0))).collect());
         let drawn = self
             .shelf
             .iter()
@@ -992,9 +1047,11 @@ impl App {
                 let r = row::with_capacity(2)
                     .push(self.entry_icon(e, 34.0, false))
                     .push(
-                        column::with_capacity(2)
-                            .push(line(e.name.as_str()))
-                            .push(small(e.path.parent().map(|p| Location::Dir(p.into()).title()).unwrap_or_default()).size(11.0).class(cosmic::theme::Text::Color(look.dim))),
+                        column::with_capacity(2).push(line(e.name.as_str())).push(
+                            small(e.path.parent().map(|p| Location::Dir(p.into()).title()).unwrap_or_default())
+                                .size(11.0)
+                                .class(cosmic::theme::Text::Color(look.dim)),
+                        ),
                     )
                     .spacing(9)
                     .align_y(Vertical::Center);
@@ -1013,8 +1070,8 @@ impl App {
                 (i, e)
             })
             .collect();
-        let files = move || Files { paths: self.shelf.iter().map(|e| e.path.clone()).collect(), cut: false };
-        let icon = move || {
+        let files = move |_: &Path| Files { paths: self.shelf.iter().map(|e| e.path.clone()).collect(), cut: false };
+        let icon = move |_: &Path| {
             let e = self.shelf.first();
             drag_icon(
                 e.map_or(Kind::Other, |e| e.kind),
@@ -1024,16 +1081,18 @@ impl App {
                 self.folder_color(),
             )
         };
-        let area = Area::new(drawn, g, n, 90, Message::Shelf).min_height(56.0).tick(true).drag(files, icon);
+        let area = Area::new(drawn, g, n, 90, Message::Shelf).min_height(56.0).tick(true).drag(
+            |i| self.shelf.get(i).map(|e| e.path.clone()),
+            files,
+            icon,
+        );
         let strip: Element<'_, Message> = if n == 0 {
-            let words = tr("Släpp filer här, så ligger de kvar medan du letar upp nästa", "Drop files here to keep them while you find the next");
-            stack![
-                container(small(words).class(cosmic::theme::Text::Color(look.dim)).width(Length::Shrink)).center(Length::Fill),
-                area
-            ]
-            .width(Length::Fill)
-            .height(56.0)
-            .into()
+            let words =
+                tr("Släpp filer här, så ligger de kvar medan du letar upp nästa", "Drop files here to keep them while you find the next");
+            stack![container(small(words).class(cosmic::theme::Text::Color(look.dim)).width(Length::Shrink)).center(Length::Fill), area]
+                .width(Length::Fill)
+                .height(56.0)
+                .into()
         } else {
             let width = n as f32 * (CHIP + 6.0);
             widget::scrollable::horizontal(container(area).width(width)).width(Length::Fill).height(56.0).into()
@@ -1061,14 +1120,24 @@ impl App {
             r = r
                 .push(act(tr("Kopiera hit", "Copy here"), Cmd::ShelfCopy, false))
                 .push(act(tr("Flytta hit", "Move here"), Cmd::ShelfMove, true))
-                .push(icon_button(look, "window-close-symbolic", Cmd::ShelfClear.label().into(), false, Some(Message::Do(Cmd::ShelfClear))));
+                .push(icon_button(
+                    look,
+                    "window-close-symbolic",
+                    Cmd::ShelfClear.label().into(),
+                    false,
+                    Some(Message::Do(Cmd::ShelfClear)),
+                ));
         }
         let (ground, border) = if self.shelf_over {
             (mix(look.card, look.accent, 0.12), look.accent)
         } else {
             (look.card, if n == 0 { alpha(look.accent, 0.5) } else { look.line })
         };
-        container(r).padding([6, 12, 6, 18]).width(Length::Fill).class(look.framed(ground, look.l, border, if self.shelf_over { 2.0 } else { 1.0 })).into()
+        container(r)
+            .padding([6, 12, 6, 18])
+            .width(Length::Fill)
+            .class(look.framed(ground, look.l, border, if self.shelf_over { 2.0 } else { 1.0 }))
+            .into()
     }
 }
 
@@ -1243,7 +1312,9 @@ pub fn meter<'a>(look: Look, part: f32, height: f32) -> Element<'a, Message> {
 
 pub fn meter_in<'a>(look: Look, part: f32, height: f32, color: Color) -> Element<'a, Message> {
     let k = (part.clamp(0.0, 1.0) * 1000.0).round() as u16;
-    let bar = |p: u16, c: Color| container(gap(1.0, height)).width(Length::FillPortion(p.max(1))).height(height).class(look.plate(c, height / 2.0));
+    let bar = |p: u16, c: Color| {
+        container(gap(1.0, height)).width(Length::FillPortion(p.max(1))).height(height).class(look.plate(c, height / 2.0))
+    };
     let mut r = row::with_capacity(2);
     if k > 0 {
         r = r.push(bar(k, color));

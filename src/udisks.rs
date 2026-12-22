@@ -63,15 +63,12 @@ fn pick(objects: &Objects) -> Vec<Volume> {
             let drive: OwnedObjectPath = get(outer.unwrap_or(block), "Drive")?;
             let info = objects.get(&drive).and_then(|i| i.get(DRIVE));
             let yes = |k| info.is_some_and(|d| get::<bool>(d, k) == Some(true));
-            let removable = yes("Removable") || yes("MediaRemovable") || yes("Ejectable")
+            let removable = yes("Removable")
+                || yes("MediaRemovable")
+                || yes("Ejectable")
                 || info.and_then(|d| get::<String>(d, "ConnectionBus")).is_some_and(|b| b == "usb" || b == "sdio");
-            let mounted = i
-                .get(FILESYSTEM)
-                .and_then(|f| get::<Vec<Vec<u8>>>(f, "MountPoints"))
-                .and_then(|v| v.first().map(|b| path(b)));
-            let locked = i.get(ENCRYPTED).is_some_and(|e| {
-                get::<OwnedObjectPath>(e, "CleartextDevice").is_none_or(|p| p.as_str() == "/")
-            });
+            let mounted = i.get(FILESYSTEM).and_then(|f| get::<Vec<Vec<u8>>>(f, "MountPoints")).and_then(|v| v.first().map(|b| path(b)));
+            let locked = i.get(ENCRYPTED).is_some_and(|e| get::<OwnedObjectPath>(e, "CleartextDevice").is_none_or(|p| p.as_str() == "/"));
             let internal = !removable && get::<bool>(block, "HintSystem") == Some(true);
             if internal || !(locked || i.contains_key(FILESYSTEM)) {
                 return None;
@@ -140,10 +137,7 @@ pub async fn eject(volume: Volume) -> Result<(), String> {
         let c = Connection::system().await?;
         let all = volumes(&c).await?;
         for v in all.iter().filter(|v| v.drive == volume.drive && v.mounted.is_some()) {
-            Proxy::new(&c, NAME, v.object.clone(), FILESYSTEM)
-                .await?
-                .call::<_, _, ()>("Unmount", &(options(),))
-                .await?;
+            Proxy::new(&c, NAME, v.object.clone(), FILESYSTEM).await?.call::<_, _, ()>("Unmount", &(options(),)).await?;
         }
         let p = Proxy::new(&c, NAME, "/org/freedesktop/UDisks2", "org.freedesktop.DBus.ObjectManager").await?;
         let objects: Objects = p.call("GetManagedObjects", &()).await?;
@@ -172,11 +166,7 @@ pub fn watch() -> impl futures::Stream<Item = Vec<Volume>> {
         let (c, mut changes) = match state {
             None => {
                 let c = Connection::system().await.ok()?;
-                let rule = MatchRule::builder()
-                    .msg_type(zbus::message::Type::Signal)
-                    .sender(NAME)
-                    .ok()?
-                    .build();
+                let rule = MatchRule::builder().msg_type(zbus::message::Type::Signal).sender(NAME).ok()?.build();
                 let changes = MessageStream::for_match_rule(rule, &c, None).await.ok()?;
                 (c, changes)
             }

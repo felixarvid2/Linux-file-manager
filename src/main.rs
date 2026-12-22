@@ -65,8 +65,7 @@ fn main() -> cosmic::iced::Result {
             }
         }
     }
-    let settings = cosmic::app::Settings::default()
-        .size(Size::new(1180.0, 760.0))
-        .size_limits(Limits::NONE.min_width(420.0).min_height(320.0));
+    let settings =
+        cosmic::app::Settings::default().size(Size::new(1180.0, 760.0)).size_limits(Limits::NONE.min_width(420.0).min_height(320.0));
     cosmic::app::run::<App>(settings, flags)
 }

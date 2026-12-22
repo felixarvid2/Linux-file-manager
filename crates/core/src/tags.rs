@@ -36,12 +36,7 @@ pub fn label(tag: &str) -> &str {
 pub fn read(path: &Path) -> Vec<String> {
     let mut buf = vec![0u8; 1024];
     let Ok(n) = rustix::fs::getxattr(path, ATTR, &mut buf[..]) else { return Vec::new() };
-    String::from_utf8_lossy(&buf[..n])
-        .split(',')
-        .map(str::trim)
-        .filter(|t| !t.is_empty())
-        .map(String::from)
-        .collect()
+    String::from_utf8_lossy(&buf[..n]).split(',').map(str::trim).filter(|t| !t.is_empty()).map(String::from).collect()
 }
 
 pub fn write(path: &Path, tags: &[String]) -> io::Result<()> {
@@ -146,7 +141,7 @@ mod tests {
         assert!(!ix.note(&a, &["blue".into()]));
         ix.save();
         let again = Index::load(d.path().join("ix/tags.json"));
-        assert_eq!(again.paths("blue"), [a.clone()]);
+        assert_eq!(again.paths("blue"), std::slice::from_ref(&a));
         assert!(existing(again.paths("blue"), "blue").is_empty()); // the file has no tag
         assert!(ix.note(&a, &[]));
         assert!(ix.used().is_empty());

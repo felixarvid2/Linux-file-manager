@@ -9,7 +9,7 @@ use cosmic::widget::{self, button, column, container, row, text};
 use hylla_core::entry::{Entry, full_time, human_size, human_time};
 use hylla_core::places::Role;
 use hylla_core::preview::{Body, folder_size_text};
-use hylla_core::{Kind, config, items, sv, tr};
+use hylla_core::{Kind, config, items, sv, tr, trashbin};
 
 use crate::app::{App, Drive, Message, Shown};
 use crate::art;
@@ -23,9 +23,10 @@ use crate::view::{drive_icon, meter};
 
 /// A page of text with its colours.
 fn page<'a>(lines: &'a [Vec<([u8; 3], String)>], more: bool, size: f32, max: usize) -> Element<'a, Message> {
+    let look = Look::now();
     let mut c = column::with_capacity(lines.len().min(max));
     for l in lines.iter().take(max) {
-        let spans: Vec<_> = l.iter().map(|(c, s)| cosmic::iced::widget::span(s.as_str()).color(rgb(*c))).collect();
+        let spans: Vec<_> = l.iter().map(|(c, s)| cosmic::iced::widget::span(s.as_str()).color(look.readable(rgb(*c)))).collect();
         c = c.push(
             cosmic::iced::widget::rich_text::<(), Message, cosmic::Theme, cosmic::Renderer>(spans)
                 .size(size)
@@ -65,14 +66,33 @@ impl App {
         let look = Look::now();
         let tab = self.tab();
         let chosen = tab.selection();
+        let in_trash = tab.location == Location::Trash;
+        let act = |c: Cmd| {
+            let r = row::with_capacity(2)
+                .push(art::icon(c.icon(), 16))
+                .push(line(c.label()).width(Length::Fill))
+                .spacing(12)
+                .align_y(Vertical::Center);
+            button::custom(r)
+                .width(Length::Fill)
+                .padding([9, 12])
+                .class(look.colored(look.hover, look.press, look.press, look.text, look.m))
+                .on_press(Message::Do(c))
+        };
         let body: Element<'_, Message> = match (&chosen[..], &self.shown) {
-            ([one], Some(s)) if s.entry.path == one.path => self.about(look, s),
+            ([one], Some(s)) if s.entry.path == one.path => {
+                let mut c = column::with_capacity(3).push(self.about(look, s)).spacing(6);
+                if in_trash {
+                    c = c.push(act(Cmd::Restore)).push(act(Cmd::Delete));
+                }
+                c.into()
+            }
             ([], _) => {
                 let all = &tab.shown;
                 let n = all.iter().filter(|e| e.is_dir()).count();
                 let bytes: u64 = all.iter().filter(|e| !e.is_dir()).map(|e| e.size).sum();
-                let icon: Element<'_, Message> = match tab.location.dir().and_then(|d| Entry::read(d).ok()) {
-                    Some(e) => self.entry_icon(&e, 112.0, false),
+                let icon: Element<'_, Message> = match &tab.own {
+                    Some(e) => self.entry_icon(e, 112.0, false),
                     None => container(art::icon(tab.location.icon(), 48)).center(112.0).into(),
                 };
                 let facts = vec![
@@ -80,13 +100,16 @@ impl App {
                     (tr("Filer", "Files"), (all.len() - n).to_string()),
                     (tr("Filernas storlek", "Size of files"), human_size(bytes)),
                 ];
-                column::with_capacity(5)
+                let mut c = column::with_capacity(6)
                     .push(container(icon).center_x(Length::Fill).padding([18, 0, 6, 0]))
                     .push(centred(tab.location.title()))
                     .push(gap(1.0, 4.0))
                     .push(facts_view(look, facts))
-                    .spacing(8)
-                    .into()
+                    .spacing(8);
+                if in_trash && !all.is_empty() {
+                    c = c.push(act(Cmd::EmptyTrash));
+                }
+                c.into()
             }
             (v, _) if v.len() > 1 => {
                 let mut pile = row::with_capacity(4).spacing(6).align_y(Vertical::Center);
@@ -94,29 +117,32 @@ impl App {
                     pile = pile.push(self.entry_icon(e, 58.0, false));
                 }
                 let bytes: u64 = v.iter().filter(|e| !e.is_dir()).map(|e| e.size).sum();
-                let act = |c: Cmd| {
-                    let r = row::with_capacity(2).push(art::icon(c.icon(), 16)).push(line(c.label()).width(Length::Fill)).spacing(12).align_y(Vertical::Center);
-                    button::custom(r).width(Length::Fill).padding([9, 12]).class(look.colored(look.hover, look.press, look.press, look.text, look.m)).on_press(Message::Do(c))
-                };
-                column::with_capacity(8)
+                let c = column::with_capacity(8)
                     .push(container(pile).center_x(Length::Fill).padding([24, 0, 10, 0]))
                     .push(centred(items(v.len())))
-                    .push(container(small(human_size(bytes)).width(Length::Shrink).class(cosmic::theme::Text::Color(look.dim))).center_x(Length::Fill))
+                    .push(
+                        container(small(human_size(bytes)).width(Length::Shrink).class(cosmic::theme::Text::Color(look.dim)))
+                            .center_x(Length::Fill),
+                    )
                     .push(gap(1.0, 6.0))
-                    .push(act(Cmd::Shelve))
-                    .push(act(Cmd::Gather))
-                    .push(act(Cmd::Rename))
-                    .push(act(Cmd::Compress))
-                    .spacing(6)
-                    .into()
+                    .spacing(6);
+                let acts: &[Cmd] = match in_trash {
+                    true => &[Cmd::Restore, Cmd::Delete],
+                    false => &[Cmd::Shelve, Cmd::Gather, Cmd::Rename, Cmd::Compress],
+                };
+                acts.iter().fold(c, |c, a| c.push(act(*a))).into()
             }
             _ => gap(1.0, 1.0),
         };
-        container(widget::scrollable(container(body).padding([4, 18, 18, 18])).height(Length::Fill).class(cosmic::theme::iced::Scrollable::Minimal))
-            .height(Length::Fill)
-            .width(Length::Fill)
-            .class(look.plate(look.card, look.l))
-            .into()
+        container(
+            widget::scrollable(container(body).padding([4, 18, 18, 18]))
+                .height(Length::Fill)
+                .class(cosmic::theme::iced::Scrollable::Minimal),
+        )
+        .height(Length::Fill)
+        .width(Length::Fill)
+        .class(look.plate(look.card, look.l))
+        .into()
     }
 
     fn about<'a>(&'a self, look: Look, s: &'a Shown) -> Element<'a, Message> {
@@ -137,7 +163,10 @@ impl App {
         if let Some(t) = e.modified {
             facts.push((tr("Ändrad", "Modified"), full_time(t)));
         }
-        if let Some(d) = e.path.parent().filter(|d| self.dir().as_deref() != Some(d)) {
+        let thrown = self.tab().trash.iter().find(|i| trashbin::stored_path(i).as_ref() == Some(&e.path));
+        if let Some(i) = thrown {
+            facts.push((tr("Låg i", "Was in"), tilde(&i.original_parent)));
+        } else if let Some(d) = e.path.parent().filter(|d| self.dir().as_deref() != Some(d)) {
             facts.push((tr("Plats", "Location"), tilde(d)));
         }
         let mut c = column::with_capacity(8)
@@ -169,9 +198,19 @@ impl App {
         let head = row::with_capacity(5)
             .push(self.entry_icon(e, 26.0, false))
             .push(line(e.name.as_str()).font(cosmic::font::semibold()).width(Length::Fill))
-            .push(small(format!("{place}   {}   {}", e.detail(), e.modified.map(human_time).unwrap_or_default())).width(Length::Shrink).class(cosmic::theme::Text::Color(look.dim)))
+            .push(
+                small(format!("{place}   {}   {}", e.detail(), e.modified.map(human_time).unwrap_or_default()))
+                    .width(Length::Shrink)
+                    .class(cosmic::theme::Text::Color(look.dim)),
+            )
             .push(icon_button(look, Cmd::Open.icon(), Cmd::Open.label().into(), false, Some(Message::Do(Cmd::Open))))
-            .push(icon_button(look, "window-close-symbolic", tr("Stäng  (Mellanslag)", "Close  (Space)").into(), false, Some(Message::Dialog(crate::dialogs::DialogMessage::Close))))
+            .push(icon_button(
+                look,
+                "window-close-symbolic",
+                tr("Stäng  (Mellanslag)", "Close  (Space)").into(),
+                false,
+                Some(Message::Dialog(crate::dialogs::DialogMessage::Close)),
+            ))
             .spacing(12)
             .align_y(Vertical::Center);
         let body = responsive(move |size| {
@@ -222,12 +261,15 @@ impl App {
             let room = (size.width - 64.0).min(1120.0);
             let head = |s: &'static str| container(text::title4(s)).padding([22, 0, 10, 2]);
             let mut c = column::with_capacity(12).width(room);
-            c = c.push(container(
-                column::with_capacity(2)
-                    .push(text::title2(greeting()))
-                    .push(text::body(self.summary()).class(cosmic::theme::Text::Color(look.dim)))
-                    .spacing(4),
-            ).padding([26, 0, 6, 2]));
+            c = c.push(
+                container(
+                    column::with_capacity(2)
+                        .push(text::title2(greeting()))
+                        .push(text::body(self.summary()).class(cosmic::theme::Text::Color(look.dim)))
+                        .spacing(4),
+                )
+                .padding([26, 0, 6, 2]),
+            );
 
             // The standard folders, as large as they deserve
             let places: Vec<_> = self.places.iter().filter(|p| !matches!(p.role, Role::Home | Role::Public | Role::Templates)).collect();
@@ -268,7 +310,13 @@ impl App {
             }
 
             let standard: Vec<_> = self.places.iter().map(|p| &p.path).collect();
-            let often: Vec<_> = self.visited.best().into_iter().filter(|p| !standard.contains(&p) && *p != std::path::Path::new("/") && p.is_dir()).take(6).collect();
+            let often: Vec<_> = self
+                .visited
+                .best()
+                .into_iter()
+                .filter(|p| !standard.contains(&p) && *p != std::path::Path::new("/") && p.is_dir())
+                .take(6)
+                .collect();
             if !often.is_empty() {
                 c = c.push(head(tr("Där du ofta är", "Where you often are")));
                 let n = fit(room, 250.0, 3);
@@ -280,7 +328,8 @@ impl App {
                         let words = column::with_capacity(2)
                             .push(line(l.title()))
                             .push(small(p.parent().map(tilde).unwrap_or_default()).class(cosmic::theme::Text::Color(look.dim)));
-                        let inner = row::with_capacity(2).push(self.entry_icon(&e, 36.0, false)).push(words).spacing(12).align_y(Vertical::Center);
+                        let inner =
+                            row::with_capacity(2).push(self.entry_icon(&e, 36.0, false)).push(words).spacing(12).align_y(Vertical::Center);
                         r = r.push(self.card(look, inner.into(), [10.0, 14.0], Message::Go(l)));
                     }
                     c = c.push(pad(r, chunk.len(), n)).push(gap(1.0, 10.0));
@@ -304,22 +353,40 @@ impl App {
                 }
             }
             c = c.push(gap(1.0, 20.0));
-            widget::scrollable(container(c).center_x(Length::Fill)).height(Length::Fill).width(Length::Fill).class(cosmic::theme::iced::Scrollable::Minimal).into()
+            widget::scrollable(container(c).center_x(Length::Fill))
+                .height(Length::Fill)
+                .width(Length::Fill)
+                .class(cosmic::theme::iced::Scrollable::Minimal)
+                .into()
         });
         container(body).width(Length::Fill).height(Length::Fill).into()
     }
 
     fn card<'a>(&self, look: Look, e: Element<'a, Message>, pad: [f32; 2], m: Message) -> Element<'a, Message> {
-        button::custom(e).padding(pad).width(Length::Fill).class(look.colored(alpha(look.text, 0.04), look.hover, look.press, look.text, look.m + 2.0)).on_press(m).into()
+        button::custom(e)
+            .padding(pad)
+            .width(Length::Fill)
+            .class(look.colored(alpha(look.text, 0.04), look.hover, look.press, look.text, look.m + 2.0))
+            .on_press(m)
+            .into()
     }
 
     fn summary(&self) -> String {
         let mut v = vec![];
-        if let Some(s) = self.drives.iter().filter(|d| d.path.as_ref().is_some_and(|p| config::home().starts_with(p))).max_by_key(|d| d.path.as_ref().map_or(0, |p| p.as_os_str().len())).and_then(|d| d.space) {
+        if let Some(s) = self
+            .drives
+            .iter()
+            .filter(|d| d.path.as_ref().is_some_and(|p| config::home().starts_with(p)))
+            .max_by_key(|d| d.path.as_ref().map_or(0, |p| p.as_os_str().len()))
+            .and_then(|d| d.space)
+        {
             v.push(tr(&format!("{} ledigt", human_size(s.free)), &format!("{} free", human_size(s.free))).to_string());
         }
         if self.trash_count > 0 {
-            v.push(tr(&format!("{} i papperskorgen", items(self.trash_count)), &format!("{} in the trash", items(self.trash_count))).to_string());
+            v.push(
+                tr(&format!("{} i papperskorgen", items(self.trash_count)), &format!("{} in the trash", items(self.trash_count)))
+                    .to_string(),
+            );
         }
         v.push(tr("Ctrl+K tar dig vart du vill", "Ctrl+K takes you anywhere").into());
         v.join("  ·  ")
@@ -362,13 +429,23 @@ fn pad<'a>(mut r: widget::Row<'a, Message, cosmic::Theme>, have: usize, n: usize
 
 fn drive_card<'a>(look: Look, d: &Drive) -> Element<'a, Message> {
     let words = match (&d.space, &d.volume) {
-        (Some(s), _) => tr(&format!("{} ledigt av {}", human_size(s.free), human_size(s.total)), &format!("{} free of {}", human_size(s.free), human_size(s.total))).to_string(),
+        (Some(s), _) => tr(
+            &format!("{} ledigt av {}", human_size(s.free), human_size(s.total)),
+            &format!("{} free of {}", human_size(s.free), human_size(s.total)),
+        )
+        .to_string(),
         (None, Some(v)) if v.locked => tr("Låst – klicka för att låsa upp", "Locked – click to unlock").into(),
-        (None, Some(v)) => tr(&format!("{} – klicka för att öppna", human_size(v.size)), &format!("{} – click to open", human_size(v.size))).to_string(),
+        (None, Some(v)) => {
+            tr(&format!("{} – klicka för att öppna", human_size(v.size)), &format!("{} – click to open", human_size(v.size))).to_string()
+        }
         _ => d.path.as_ref().map(|p| tilde(p)).unwrap_or_default(),
     };
-    let icon = container(crate::view::tinted(drive_icon(d), 20, look.accent_text)).center(42.0).class(look.plate(alpha(look.accent, 0.16), 21.0));
-    let mut c = column::with_capacity(3).push(line(d.name.clone()).font(cosmic::font::semibold())).push(small(words).class(cosmic::theme::Text::Color(look.dim))).spacing(2);
+    let icon =
+        container(crate::view::tinted(drive_icon(d), 20, look.accent_text)).center(42.0).class(look.plate(alpha(look.accent, 0.16), 21.0));
+    let mut c = column::with_capacity(3)
+        .push(line(d.name.clone()).font(cosmic::font::semibold()))
+        .push(small(words).class(cosmic::theme::Text::Color(look.dim)))
+        .spacing(2);
     if let Some(s) = d.space {
         c = c.push(gap(1.0, 4.0)).push(meter(look, s.used(), 5.0));
     }
@@ -384,4 +461,3 @@ fn greeting() -> String {
     };
     if sv() { s.into() } else { e.into() }
 }
-

@@ -17,11 +17,17 @@ use crate::style::{Look, gap, line, rgb, small};
 use crate::tab::Location;
 use crate::view::tinted;
 
+#[allow(clippy::large_enum_variant)] // a handful, for as long as the menu is open
 pub enum Item {
     Cmd(Cmd),
     /// A command that is on or off.
     Check(Cmd, bool),
-    Other { label: String, icon: Icon, on: Option<bool>, message: Message },
+    Other {
+        label: String,
+        icon: Icon,
+        on: Option<bool>,
+        message: Message,
+    },
     Line,
     /// The dots, with the ones all chosen files have.
     Tags(Vec<String>),
@@ -309,9 +315,9 @@ fn item<'a>(look: Look, i: &'a Item) -> (Element<'a, Message>, f32) {
             for (t, ..) in tags::TAGS {
                 let c = rgb(tags::color(t));
                 let has = on.iter().any(|x| x == t);
-                let inner: Element<'a, Message> =
-                    if has { tinted("object-select-symbolic", 11, Color::WHITE) } else { gap(11.0, 11.0) };
-                let round = container(inner).center(20.0).class(look.framed(c, 10.0, if has { look.text } else { Color::TRANSPARENT }, 1.5));
+                let inner: Element<'a, Message> = if has { tinted("object-select-symbolic", 11, Color::WHITE) } else { gap(11.0, 11.0) };
+                let round =
+                    container(inner).center(20.0).class(look.framed(c, 10.0, if has { look.text } else { Color::TRANSPARENT }, 1.5));
                 let b = button::custom(round).padding(5).class(look.flat(false, 15.0)).on_press(Message::ToggleTag(t.into()));
                 r = r.push(widget::tooltip(b, text::caption(tags::label(t)), widget::tooltip::Position::Bottom));
             }

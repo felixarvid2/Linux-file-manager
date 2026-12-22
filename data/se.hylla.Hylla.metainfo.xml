@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>se.hylla.Hylla</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>Hylla</name>
+  <summary>Find, look at and move your files</summary>
+  <summary xml:lang="sv">Hitta, titta på och flytta dina filer</summary>
+  <developer id="se.hylla"><name>Hylla</name></developer>
+  <description>
+    <p>A file manager for the COSMIC desktop. It brings together what is best in others: columns, split view, quick look, tabs, undo, tags, batch rename and a map of what takes up space.</p>
+    <p xml:lang="sv">En filhanterare för skrivbordet COSMIC. Den samlar det bästa från andra: kolumner, delad vy, snabbtitt, flikar, ångra, etiketter, namnbyte av många filer och en karta över vad som tar plats.</p>
+    <p>On the shelf you collect files from different folders, and then copy or move them all at once.</p>
+    <p xml:lang="sv">På hyllan samlar du filer från olika mappar, och kopierar eller flyttar sedan alla på en gång.</p>
+  </description>
+  <launchable type="desktop-id">se.hylla.Hylla.desktop</launchable>
+  <url type="homepage">https://github.com/felixarvid2/Linux-file-manager</url>
+  <content_rating type="oars-1.1"/>
+  <provides><binary>hylla</binary><mediatype>inode/directory</mediatype></provides>
+  <releases><release version="0.1.0" date="2026-12-22"/></releases>
+</component>

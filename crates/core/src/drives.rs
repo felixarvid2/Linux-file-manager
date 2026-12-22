@@ -25,23 +25,16 @@ impl Space {
     }
 }
 
-const NETWORK: [&str; 9] =
-    ["nfs", "nfs4", "cifs", "smb3", "fuse.sshfs", "fuse.rclone", "fuse.davfs", "davfs", "9p"];
-const DISKS: [&str; 13] = [
-    "ext2", "ext3", "ext4", "btrfs", "xfs", "f2fs", "vfat", "exfat", "ntfs3", "fuseblk", "iso9660", "udf", "bcachefs",
-];
+const NETWORK: [&str; 9] = ["nfs", "nfs4", "cifs", "smb3", "fuse.sshfs", "fuse.rclone", "fuse.davfs", "davfs", "9p"];
+const DISKS: [&str; 13] =
+    ["ext2", "ext3", "ext4", "btrfs", "xfs", "f2fs", "vfat", "exfat", "ntfs3", "fuseblk", "iso9660", "udf", "bcachefs"];
 
 pub fn mounts() -> Vec<Mount> {
     let mut v = parse(&fs::read("/proc/self/mountinfo").unwrap_or_default());
     // What gvfs has mounted (smb://, sftp://, phones) is shown here by FUSE
     let gvfs = format!("/run/user/{}/gvfs", rustix::process::getuid().as_raw());
     if let Ok(dir) = fs::read_dir(gvfs) {
-        v.extend(dir.flatten().map(|e| Mount {
-            device: String::new(),
-            path: e.path(),
-            fs: "gvfs".into(),
-            network: true,
-        }));
+        v.extend(dir.flatten().map(|e| Mount { device: String::new(), path: e.path(), fs: "gvfs".into(), network: true }));
     }
     v
 }
@@ -58,8 +51,7 @@ fn parse(mountinfo: &[u8]) -> Vec<Mount> {
         };
         let (path, fs) = (unescape(at), String::from_utf8_lossy(fs).into_owned());
         let network = NETWORK.contains(&fs.as_str());
-        let shown = path == Path::new("/")
-            || ["/mnt", "/media", "/run/media"].iter().any(|p| path.starts_with(p));
+        let shown = path == Path::new("/") || ["/mnt", "/media", "/run/media"].iter().any(|p| path.starts_with(p));
         if network || (DISKS.contains(&fs.as_str()) && shown) {
             out.retain(|m| m.path != path); // mounted over: the last one is seen
             out.push(Mount { device: unescape(dev).to_string_lossy().into_owned(), path, fs, network });

@@ -34,17 +34,52 @@ pub enum NameFor {
 }
 
 pub enum Dialog {
-    Name { what: NameFor, text: String, error: Option<String>, template: Option<PathBuf> },
-    Batch { paths: Vec<PathBuf>, rule: Rule, plan: Result<Vec<Line>, String> },
-    Conflict { sources: Vec<PathBuf>, dest: PathBuf, moving: bool, taken: Vec<PathBuf> },
+    Name {
+        what: NameFor,
+        text: String,
+        error: Option<String>,
+        template: Option<PathBuf>,
+    },
+    Batch {
+        paths: Vec<PathBuf>,
+        rule: Rule,
+        plan: Result<Vec<Line>, String>,
+    },
+    Conflict {
+        sources: Vec<PathBuf>,
+        dest: PathBuf,
+        moving: bool,
+        taken: Vec<PathBuf>,
+    },
     Trash(Vec<PathBuf>),
     Delete(Vec<PathBuf>),
     /// The flag: everything in the trash.
     Purge(Vec<TrashItem>, bool),
-    Compress { paths: Vec<PathBuf>, name: String, format: Format },
-    Properties { entries: Vec<Entry>, weight: Option<(u64, usize, usize)>, mode: u32, sums: Option<Option<(String, String)>>, error: Option<String> },
-    OpenWith { files: Vec<Entry>, mime: String, query: String, suited: Vec<String>, always: bool },
-    Unlock { volume: Volume, pass: String, error: Option<String>, busy: bool },
+    Compress {
+        paths: Vec<PathBuf>,
+        name: String,
+        format: Format,
+    },
+    Properties {
+        entries: Vec<Entry>,
+        weight: Option<(u64, usize, usize)>,
+        mode: u32,
+        sums: Option<Option<(String, String)>>,
+        error: Option<String>,
+    },
+    OpenWith {
+        files: Vec<Entry>,
+        mime: String,
+        query: String,
+        suited: Vec<String>,
+        always: bool,
+    },
+    Unlock {
+        volume: Volume,
+        pass: String,
+        error: Option<String>,
+        busy: bool,
+    },
     Shortcuts,
     Settings,
 }
@@ -97,7 +132,10 @@ impl Dialog {
     pub fn compress(paths: Vec<PathBuf>) -> Self {
         let name = match &paths[..] {
             [one] => one.file_stem().unwrap_or_default().to_string_lossy().into_owned(),
-            _ => paths[0].parent().and_then(Path::file_name).map_or_else(|| tr("Arkiv", "Archive").into(), |n| n.to_string_lossy().into_owned()),
+            _ => paths[0]
+                .parent()
+                .and_then(Path::file_name)
+                .map_or_else(|| tr("Arkiv", "Archive").into(), |n| n.to_string_lossy().into_owned()),
         };
         Dialog::Compress { paths, name, format: Format::Zip }
     }
@@ -264,7 +302,9 @@ impl App {
                 if let NameFor::Gather(paths) = what {
                     let Some(dir) = dir else { return Task::none() };
                     self.overlay = None;
-                    let done = tr(&format!("Samlade {} i {name}", items(paths.len())), &format!("Gathered {} in {name}", items(paths.len()))).to_string();
+                    let done =
+                        tr(&format!("Samlade {} i {name}", items(paths.len())), &format!("Gathered {} in {name}", items(paths.len())))
+                            .to_string();
                     return self.new_job(tr("Samlar filerna", "Gathering the files"), done, move |p| {
                         ops::gather(&paths, &dir, &name, p).unwrap_or_else(|e| Outcome { errors: vec![e], ..Outcome::default() })
                     });
@@ -390,7 +430,11 @@ impl App {
                 question(
                     look,
                     if *all { tr("Tömma papperskorgen?", "Empty the trash?") } else { tr("Radera för alltid?", "Delete forever?") }.into(),
-                    format!("{} {}", items(v.len()), tr("raderas för alltid. Det går inte att ångra.", "will be deleted forever. This cannot be undone.")),
+                    format!(
+                        "{} {}",
+                        items(v.len()),
+                        tr("raderas för alltid. Det går inte att ångra.", "will be deleted forever. This cannot be undone.")
+                    ),
                     if *all { tr("Töm", "Empty") } else { tr("Radera", "Delete") },
                     true,
                 ),
@@ -398,7 +442,8 @@ impl App {
             Dialog::Compress { paths, name, format } => {
                 let mut formats = row::with_capacity(4).spacing(2);
                 for f in Format::ALL {
-                    formats = formats.push(choice(look, f.extension().trim_start_matches('.'), *format == f, say(DialogMessage::Format(f))));
+                    formats =
+                        formats.push(choice(look, f.extension().trim_start_matches('.'), *format == f, say(DialogMessage::Format(f))));
                 }
                 let note = match format {
                     Format::Zip => tr("Öppnas överallt, även i Windows", "Opens everywhere, Windows included"),
@@ -418,11 +463,16 @@ impl App {
             Dialog::Properties { entries, weight, mode, sums, error } => {
                 (470.0, self.properties_view(look, entries, *weight, *mode, sums.as_ref(), error.as_deref()))
             }
-            Dialog::OpenWith { files, mime, query, suited, always } => (460.0, self.open_with_view(look, files, mime, query, suited, *always)),
+            Dialog::OpenWith { files, mime, query, suited, always } => {
+                (460.0, self.open_with_view(look, files, mime, query, suited, *always))
+            }
             Dialog::Unlock { volume, pass, error, busy } => {
                 let mut c = column::with_capacity(5)
                     .push(title(tr(&format!("Lås upp {}", volume.label), &format!("Unlock {}", volume.label)).to_string()))
-                    .push(text::body(tr("Enheten är krypterad. Skriv dess lösenord.", "The device is encrypted. Enter its passphrase.")).class(cosmic::theme::Text::Color(look.dim)))
+                    .push(
+                        text::body(tr("Enheten är krypterad. Skriv dess lösenord.", "The device is encrypted. Enter its passphrase."))
+                            .class(cosmic::theme::Text::Color(look.dim)),
+                    )
                     .push(
                         text_input::secure_input(tr("Lösenord", "Passphrase"), pass, None, true)
                             .id(field())
@@ -462,18 +512,21 @@ impl App {
                 (tr(&format!("Samla {n} i ny mapp"), &format!("Gather {n} in a new folder")).to_string(), tr("Samla", "Gather"))
             }
         };
-        let mut c = column::with_capacity(5).push(title(head)).push(input(tr("Namn", "Name"), text, DialogMessage::Text).id(field())).spacing(14);
+        let mut c =
+            column::with_capacity(5).push(title(head)).push(input(tr("Namn", "Name"), text, DialogMessage::Text).id(field())).spacing(14);
         if matches!(what, NameFor::File) {
             let all = hylla_core::places::templates();
             if !all.is_empty() {
                 let mut r = widget::flex_row(
-                    std::iter::once(choice(look, tr("Tom fil", "Empty file"), template.is_none(), say(DialogMessage::Template(None))).into())
-                        .chain(all.into_iter().map(|t| {
-                            let on = template == Some(&t);
-                            let name = t.file_stem().unwrap_or_default().to_string_lossy().into_owned();
-                            choice(look, name, on, say(DialogMessage::Template(Some(t)))).into()
-                        }))
-                        .collect(),
+                    std::iter::once(
+                        choice(look, tr("Tom fil", "Empty file"), template.is_none(), say(DialogMessage::Template(None))).into(),
+                    )
+                    .chain(all.into_iter().map(|t| {
+                        let on = template == Some(&t);
+                        let name = t.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+                        choice(look, name, on, say(DialogMessage::Template(Some(t)))).into()
+                    }))
+                    .collect(),
                 );
                 r = r.spacing(4);
                 c = c.push(r);
@@ -500,7 +553,8 @@ impl App {
             let there = dest.join(one.file_name().unwrap_or_default());
             let card = |p: &Path, words: &'static str| {
                 let e = Entry::read(p).ok();
-                let more = e.as_ref().map(|e| format!("{} · {}", e.detail(), e.modified.map(full_time).unwrap_or_default())).unwrap_or_default();
+                let more =
+                    e.as_ref().map(|e| format!("{} · {}", e.detail(), e.modified.map(full_time).unwrap_or_default())).unwrap_or_default();
                 let icon = e.map(|e| self.entry_icon(&e, 64.0, false)).unwrap_or_else(|| gap(64.0, 64.0));
                 container(
                     column::with_capacity(3)
@@ -514,19 +568,31 @@ impl App {
                 .padding(14)
                 .class(look.plate(look.hover, look.m))
             };
-            c = c.push(row::with_capacity(2).push(card(&there, tr("Den som finns", "The one there"))).push(card(one, tr("Den nya", "The new one"))).spacing(10));
+            c = c.push(
+                row::with_capacity(2)
+                    .push(card(&there, tr("Den som finns", "The one there")))
+                    .push(card(one, tr("Den nya", "The new one")))
+                    .spacing(10),
+            );
         } else {
             let mut list = column::with_capacity(6).spacing(2);
             for p in taken.iter().take(5) {
                 list = list.push(line(name(p)).class(cosmic::theme::Text::Color(look.dim)));
             }
             if n > 5 {
-                list = list.push(small(tr(&format!("och {} till", n - 5), &format!("and {} more", n - 5)).to_string()).class(cosmic::theme::Text::Color(look.faint)));
+                list = list.push(
+                    small(tr(&format!("och {} till", n - 5), &format!("and {} more", n - 5)).to_string())
+                        .class(cosmic::theme::Text::Color(look.faint)),
+                );
             }
             c = c.push(container(list).padding(12).width(Length::Fill).class(look.plate(look.hover, look.m)));
         }
-        c = c.push(small(tr("Det som ersätts hamnar i papperskorgen.", "What is replaced goes to the trash.")).class(cosmic::theme::Text::Color(look.dim)));
-        let other = if moving { tr("Flytta bara de andra", "Only move the others") } else { tr("Kopiera bara de andra", "Only copy the others") };
+        c = c.push(
+            small(tr("Det som ersätts hamnar i papperskorgen.", "What is replaced goes to the trash."))
+                .class(cosmic::theme::Text::Color(look.dim)),
+        );
+        let other =
+            if moving { tr("Flytta bara de andra", "Only move the others") } else { tr("Kopiera bara de andra", "Only copy the others") };
         let r = row::with_capacity(5)
             .push(plain(look, tr("Avbryt", "Cancel"), say(DialogMessage::Close)))
             .push(widget::space().width(Length::Fill));
@@ -556,7 +622,14 @@ impl App {
             .push(
                 column::with_capacity(2)
                     .push(text::title4(if one { first.name.clone() } else { items(entries.len()) }).wrapping(Wrapping::WordOrGlyph))
-                    .push(text::body(if one { first.kind.label().to_string() } else { named(&entries.iter().map(|e| e.path.clone()).collect::<Vec<_>>()) }).class(cosmic::theme::Text::Color(look.dim)))
+                    .push(
+                        text::body(if one {
+                            first.kind.label().to_string()
+                        } else {
+                            named(&entries.iter().map(|e| e.path.clone()).collect::<Vec<_>>())
+                        })
+                        .class(cosmic::theme::Text::Color(look.dim)),
+                    )
                     .spacing(3)
                     .width(Length::Fill),
             )
@@ -602,25 +675,47 @@ impl App {
                     .align_y(Vertical::Center),
             );
         }
-        perms = perms.push(small(format!("{} · {mode:o}", hylla_core::entry::permissions(mode))).font(cosmic::font::mono()).class(cosmic::theme::Text::Color(look.faint)));
+        perms = perms.push(
+            small(format!("{} · {mode:o}", hylla_core::entry::permissions(mode)))
+                .font(cosmic::font::mono())
+                .class(cosmic::theme::Text::Color(look.faint)),
+        );
         c = c.push(perms);
         if let Some(e) = error {
             c = c.push(small(e).class(cosmic::theme::Text::Color(look.danger)));
         }
         if one && !first.is_dir() {
             c = match sums {
-                None => c.push(row::with_capacity(1).push(plain(look, tr("Räkna ut kontrollsummor", "Work out checksums"), say(DialogMessage::Sums)))),
+                None => c.push(row::with_capacity(1).push(plain(
+                    look,
+                    tr("Räkna ut kontrollsummor", "Work out checksums"),
+                    say(DialogMessage::Sums),
+                ))),
                 Some(None) => c.push(small(tr("Räknar…", "Working…")).class(cosmic::theme::Text::Color(look.dim))),
                 Some(Some((md5, sha))) => c.push(
                     column::with_capacity(2)
                         .push(widget::selectable_text(format!("MD5  {md5}")).size(11.0).font(cosmic::font::mono()))
-                        .push(widget::selectable_text(format!("SHA-256  {sha}")).size(11.0).font(cosmic::font::mono()).wrapping(Wrapping::Glyph))
+                        .push(
+                            widget::selectable_text(format!("SHA-256  {sha}"))
+                                .size(11.0)
+                                .font(cosmic::font::mono())
+                                .wrapping(Wrapping::Glyph),
+                        )
                         .spacing(4),
                 ),
             };
         }
-        let done = row::with_capacity(2).push(widget::space().width(Length::Fill)).push(strong(look, tr("Klar", "Done"), false, Some(say(DialogMessage::Close))));
-        column::with_capacity(2).push(widget::scrollable(container(c).padding([0, 14, 0, 0])).height(Length::Shrink)).push(done).spacing(16).into()
+        let done = row::with_capacity(2).push(widget::space().width(Length::Fill)).push(strong(
+            look,
+            tr("Klar", "Done"),
+            false,
+            Some(say(DialogMessage::Close)),
+        ));
+        column::with_capacity(2)
+            .push(widget::scrollable(container(c).padding([0, 14, 0, 0])).height(Length::Shrink))
+            .push(done)
+            .spacing(16)
+            .into()
     }
 
     fn open_with_view<'a>(
@@ -641,15 +736,26 @@ impl App {
             let r = row::with_capacity(3)
                 .push(app_icon(&a.icon, 28))
                 .push(line(a.name.clone()).width(Length::Fill))
-                .push(small(if good { tr("passar", "suitable") } else { "" }).class(cosmic::theme::Text::Color(look.faint)).width(Length::Shrink))
+                .push(
+                    small(if good { tr("passar", "suitable") } else { "" })
+                        .class(cosmic::theme::Text::Color(look.faint))
+                        .width(Length::Shrink),
+                )
                 .spacing(12)
                 .align_y(Vertical::Center);
             list = list.push(
-                button::custom(r).width(Length::Fill).padding([6, 10]).class(look.flat(false, look.m)).on_press(say(DialogMessage::Use(a.id.clone()))),
+                button::custom(r)
+                    .width(Length::Fill)
+                    .padding([6, 10])
+                    .class(look.flat(false, look.m))
+                    .on_press(say(DialogMessage::Use(a.id.clone()))),
             );
         }
         if found.is_empty() {
-            list = list.push(container(text::body(tr("Inget program hittades", "No program found")).class(cosmic::theme::Text::Color(look.dim))).padding(12));
+            list = list.push(
+                container(text::body(tr("Inget program hittades", "No program found")).class(cosmic::theme::Text::Color(look.dim)))
+                    .padding(12),
+            );
         }
         column::with_capacity(5)
             .push(title(head))
@@ -661,7 +767,11 @@ impl App {
                     .push(toggler(always).on_toggle(|b| say(DialogMessage::Always(b))))
                     .align_y(Vertical::Center),
             )
-            .push(row::with_capacity(2).push(widget::space().width(Length::Fill)).push(plain(look, tr("Avbryt", "Cancel"), say(DialogMessage::Close))))
+            .push(row::with_capacity(2).push(widget::space().width(Length::Fill)).push(plain(
+                look,
+                tr("Avbryt", "Cancel"),
+                say(DialogMessage::Close),
+            )))
             .spacing(14)
             .into()
     }
@@ -681,12 +791,37 @@ impl App {
                 .align_y(Vertical::Center)
         };
         let v = column::with_capacity(8)
-            .push(set(tr("Öppna med ett klick", "Open with a single click"), tr("I stället för dubbelklick", "Instead of a double click"), c.single_click, Setting::SingleClick))
-            .push(set(tr("Mappar först", "Folders first"), tr("Före filerna när mappen sorteras", "Before the files when sorting"), c.sort.folders_first, Setting::FoldersFirst))
-            .push(set(tr("Visa dolda filer", "Show hidden files"), tr("De som börjar med en punkt", "Those that begin with a dot"), c.show_hidden, Setting::Hidden))
-            .push(set(tr("Miniatyrer", "Thumbnails"), tr("Bilder av foton, filmer, musik och pdf-filer", "Pictures of photos, films, music and PDF files"), c.thumbnails, Setting::Thumbnails))
+            .push(set(
+                tr("Öppna med ett klick", "Open with a single click"),
+                tr("I stället för dubbelklick", "Instead of a double click"),
+                c.single_click,
+                Setting::SingleClick,
+            ))
+            .push(set(
+                tr("Mappar först", "Folders first"),
+                tr("Före filerna när mappen sorteras", "Before the files when sorting"),
+                c.sort.folders_first,
+                Setting::FoldersFirst,
+            ))
+            .push(set(
+                tr("Visa dolda filer", "Show hidden files"),
+                tr("De som börjar med en punkt", "Those that begin with a dot"),
+                c.show_hidden,
+                Setting::Hidden,
+            ))
+            .push(set(
+                tr("Miniatyrer", "Thumbnails"),
+                tr("Bilder av foton, filmer, musik och pdf-filer", "Pictures of photos, films, music and PDF files"),
+                c.thumbnails,
+                Setting::Thumbnails,
+            ))
             .push(set("Git", tr("Märk ändrade filer och visa grenen", "Mark changed files and show the branch"), c.git, Setting::Git))
-            .push(set(tr("Fråga före papperskorgen", "Ask before the trash"), tr("Utan frågan går det ändå att ångra", "Without asking it can still be undone"), c.confirm_trash, Setting::ConfirmTrash))
+            .push(set(
+                tr("Fråga före papperskorgen", "Ask before the trash"),
+                tr("Utan frågan går det ändå att ångra", "Without asking it can still be undone"),
+                c.confirm_trash,
+                Setting::ConfirmTrash,
+            ))
             .push(
                 small(tr("Färger och hörn följer skrivbordets utseende.", "Colours and corners follow the desktop's appearance."))
                     .class(cosmic::theme::Text::Color(look.faint)),
@@ -695,7 +830,12 @@ impl App {
         column::with_capacity(3)
             .push(title(tr("Inställningar", "Settings").to_string()))
             .push(widget::scrollable(container(v).padding([0, 14, 0, 0])).height(Length::Shrink))
-            .push(row::with_capacity(2).push(widget::space().width(Length::Fill)).push(strong(look, tr("Klar", "Done"), false, Some(say(DialogMessage::Close)))))
+            .push(row::with_capacity(2).push(widget::space().width(Length::Fill)).push(strong(
+                look,
+                tr("Klar", "Done"),
+                false,
+                Some(say(DialogMessage::Close)),
+            )))
             .spacing(20)
             .into()
     }
@@ -803,7 +943,13 @@ fn batch_view<'a>(look: Look, rule: &'a Rule, plan: &'a Result<Vec<Line>, String
         .push(
             row::with_capacity(2)
                 .push(label(""))
-                .push(small(tr("{namn} det gamla namnet · {nn} löpnummer · {datum} när den ändrades", "{name} the old name · {nn} a number · {date} when it was changed")).class(cosmic::theme::Text::Color(look.faint)))
+                .push(
+                    small(tr(
+                        "{namn} det gamla namnet · {nn} löpnummer · {datum} när den ändrades",
+                        "{name} the old name · {nn} a number · {date} when it was changed",
+                    ))
+                    .class(cosmic::theme::Text::Color(look.faint)),
+                )
                 .spacing(10),
         )
         .push(
@@ -824,7 +970,13 @@ fn batch_view<'a>(look: Look, rule: &'a Rule, plan: &'a Result<Vec<Line>, String
             let mut c = column::with_capacity(lines.len().min(200)).spacing(1);
             for l in lines.iter().take(200) {
                 let same = l.old == l.new;
-                let ink = if l.error.is_some() { look.danger } else if same { look.faint } else { look.text };
+                let ink = if l.error.is_some() {
+                    look.danger
+                } else if same {
+                    look.faint
+                } else {
+                    look.text
+                };
                 let new = l.error.as_deref().map_or_else(|| l.new.clone(), |e| format!("{} – {e}", l.new));
                 c = c.push(
                     row::with_capacity(3)
@@ -866,12 +1018,23 @@ fn shortcuts_view<'a>(look: Look) -> Element<'a, Message> {
         }
         c
     };
-    let more = tr("Skriv i en mapp för att filtrera den. Ctrl och hjulet ändrar storleken på ikonerna.", "Type in a folder to filter it. Ctrl and the wheel change the size of the icons.");
+    let more = tr(
+        "Skriv i en mapp för att filtrera den. Ctrl och hjulet ändrar storleken på ikonerna.",
+        "Type in a folder to filter it. Ctrl and the wheel change the size of the icons.",
+    );
     column::with_capacity(4)
         .push(title(Cmd::Shortcuts.label().to_string()))
-        .push(widget::scrollable(row::with_capacity(2).push(part(&all[..half])).push(part(&all[half..])).spacing(32).padding([0, 14, 0, 0])).height(Length::Shrink))
+        .push(
+            widget::scrollable(row::with_capacity(2).push(part(&all[..half])).push(part(&all[half..])).spacing(32).padding([0, 14, 0, 0]))
+                .height(Length::Shrink),
+        )
         .push(small(more).class(cosmic::theme::Text::Color(look.dim)))
-        .push(row::with_capacity(2).push(widget::space().width(Length::Fill)).push(strong(look, tr("Klar", "Done"), false, Some(say(DialogMessage::Close)))))
+        .push(row::with_capacity(2).push(widget::space().width(Length::Fill)).push(strong(
+            look,
+            tr("Klar", "Done"),
+            false,
+            Some(say(DialogMessage::Close)),
+        )))
         .spacing(16)
         .into()
 }
@@ -885,11 +1048,16 @@ pub fn tags_view<'a>(look: Look, e: &Entry) -> Option<Element<'a, Message>> {
     for t in &e.tags {
         let c = crate::style::rgb(tags::color(t));
         r = r.push(
-            container(row::with_capacity(2).push(dot(c, 8.0)).push(small(tags::label(t).to_string()).width(Length::Shrink)).spacing(6).align_y(Vertical::Center))
-                .padding([3, 10])
-                .class(look.plate(crate::style::alpha(c, 0.16), 11.0)),
+            container(
+                row::with_capacity(2)
+                    .push(dot(c, 8.0))
+                    .push(small(tags::label(t).to_string()).width(Length::Shrink))
+                    .spacing(6)
+                    .align_y(Vertical::Center),
+            )
+            .padding([3, 10])
+            .class(look.plate(crate::style::alpha(c, 0.16), 11.0)),
         );
     }
     Some(r.into())
 }
-

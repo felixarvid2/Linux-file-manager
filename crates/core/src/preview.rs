@@ -81,8 +81,7 @@ fn song(p: &Path) -> Vec<(&'static str, String)> {
     use lofty::file::{AudioFile, TaggedFileExt};
     use lofty::tag::Accessor;
     let mut v = Vec::new();
-    let Some(f) = lofty::probe::Probe::open(p).ok().and_then(|f| f.guess_file_type().ok()).and_then(|f| f.read().ok())
-    else {
+    let Some(f) = lofty::probe::Probe::open(p).ok().and_then(|f| f.guess_file_type().ok()).and_then(|f| f.read().ok()) else {
         return v;
     };
     if let Some(t) = f.primary_tag().or_else(|| f.first_tag()) {
@@ -131,11 +130,8 @@ fn text(p: &Path, dark: bool) -> Body {
         .unwrap_or_else(|| set.find_syntax_plain_text());
     static THEMES: OnceLock<two_face::theme::EmbeddedLazyThemeSet> = OnceLock::new();
     let themes = THEMES.get_or_init(two_face::theme::extra);
-    let theme = themes.get(if dark {
-        two_face::theme::EmbeddedThemeName::OneHalfDark
-    } else {
-        two_face::theme::EmbeddedThemeName::OneHalfLight
-    });
+    let theme =
+        themes.get(if dark { two_face::theme::EmbeddedThemeName::OneHalfDark } else { two_face::theme::EmbeddedThemeName::OneHalfLight });
     let mut h = HighlightLines::new(syntax, theme);
     let mut lines = Vec::new();
     for line in text.split_inclusive('\n') {

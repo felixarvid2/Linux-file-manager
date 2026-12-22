@@ -16,9 +16,7 @@ fn from(q: &[char], t: &[char], original: &[char], start: usize) -> Option<i32> 
     let (mut points, mut last, mut at) = (0, None::<usize>, start);
     for c in q {
         let i = at + t[at..].iter().position(|x| x == c)?;
-        let boundary = i == 0
-            || !t[i - 1].is_alphanumeric()
-            || (original[i].is_uppercase() && original[i - 1].is_lowercase());
+        let boundary = i == 0 || !t[i - 1].is_alphanumeric() || (original[i].is_uppercase() && original[i - 1].is_lowercase());
         points += 10;
         if boundary {
             points += 15;

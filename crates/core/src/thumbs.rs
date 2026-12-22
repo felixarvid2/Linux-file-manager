@@ -19,10 +19,9 @@ pub const SIZE: u32 = 512;
 /// Kinds that can have a thumbnail. SVG is drawn directly and needs none.
 pub fn possible(kind: Kind, path: &Path) -> bool {
     match kind {
-        Kind::Image => matches!(
-            extension(&path.to_string_lossy()).as_str(),
-            "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp" | "ico" | "tif" | "tiff"
-        ),
+        Kind::Image => {
+            matches!(extension(&path.to_string_lossy()).as_str(), "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp" | "ico" | "tif" | "tiff")
+        }
         Kind::Video | Kind::Pdf | Kind::Audio => true,
         _ => false,
     }
@@ -56,8 +55,7 @@ pub fn get(path: &Path, kind: Kind) -> Option<RgbaImage> {
 
 fn read_cached(file: &Path, uri: &str, time: u64) -> Option<RgbaImage> {
     let reader = png::Decoder::new(BufReader::new(File::open(file).ok()?)).read_info().ok()?;
-    let text: BTreeMap<_, _> =
-        reader.info().uncompressed_latin1_text.iter().map(|t| (t.keyword.as_str(), t.text.as_str())).collect();
+    let text: BTreeMap<_, _> = reader.info().uncompressed_latin1_text.iter().map(|t| (t.keyword.as_str(), t.text.as_str())).collect();
     if text.get("Thumb::URI") != Some(&uri) || text.get("Thumb::MTime") != Some(&time.to_string().as_str()) {
         return None;
     }
@@ -122,11 +120,7 @@ fn make(path: &Path, kind: Kind) -> Option<RgbaImage> {
 }
 
 fn shrink(img: DynamicImage) -> RgbaImage {
-    if img.width() > SIZE || img.height() > SIZE {
-        img.thumbnail(SIZE, SIZE).into_rgba8()
-    } else {
-        img.into_rgba8()
-    }
+    if img.width() > SIZE || img.height() > SIZE { img.thumbnail(SIZE, SIZE).into_rgba8() } else { img.into_rgba8() }
 }
 
 /// Decodes with a limit on memory, and turned the way the camera was held.
@@ -162,8 +156,7 @@ fn from_tool(command: impl Fn(&Path) -> Command) -> Option<DynamicImage> {
     let dir = crate::config::cache_home().join("hylla");
     fs::create_dir_all(&dir).ok()?;
     let out = dir.join(format!("{}-{n}.png", std::process::id()));
-    let mut child =
-        command(&out).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().ok()?;
+    let mut child = command(&out).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().ok()?;
     let start = Instant::now();
     loop {
         match child.try_wait() {
@@ -192,8 +185,7 @@ pub fn folder_samples(dir: &Path) -> Vec<(PathBuf, Kind)> {
         .filter_map(|p| {
             let name = p.file_name()?.to_string_lossy().into_owned();
             let kind = crate::kind::of_file(&name, false);
-            (matches!(kind, Kind::Image | Kind::Video) && possible(kind, &p) && !name.starts_with('.'))
-                .then_some((p, kind))
+            (matches!(kind, Kind::Image | Kind::Video) && possible(kind, &p) && !name.starts_with('.')).then_some((p, kind))
         })
         .collect();
     v.sort();
@@ -215,9 +207,7 @@ mod tests {
         assert_eq!(read_cached(&file, "file:///a", 8), None); // changed since
         assert_eq!(read_cached(&file, "file:///b", 7), None);
         // The example in the specification
-        assert!(
-            cache_file("file:///home/jens/photos/me.png").ends_with("x-large/c6ee772d9e49320e97ec29a7eb5b1697.png")
-        );
+        assert!(cache_file("file:///home/jens/photos/me.png").ends_with("x-large/c6ee772d9e49320e97ec29a7eb5b1697.png"));
     }
 
     #[test]

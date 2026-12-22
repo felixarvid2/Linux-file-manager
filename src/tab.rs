@@ -18,14 +18,19 @@ use crate::geometry::Geometry;
 pub const ROW: f32 = 38.0;
 pub const COLUMN_ROW: f32 = 34.0;
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
 pub enum Location {
+    #[default]
     Home,
     Dir(PathBuf),
     Recent,
     Trash,
     Tag(String),
-    Search { root: PathBuf, query: String, contents: bool },
+    Search {
+        root: PathBuf,
+        query: String,
+        contents: bool,
+    },
 }
 
 impl Location {
@@ -40,10 +45,7 @@ impl Location {
         match self {
             Location::Home => tr("Översikt", "Overview").into(),
             Location::Dir(p) if *p == hylla_core::config::home() => tr("Hem", "Home").into(),
-            Location::Dir(p) => p.file_name().map_or_else(
-                || tr("Dator", "Computer").into(),
-                |n| n.to_string_lossy().into_owned(),
-            ),
+            Location::Dir(p) => p.file_name().map_or_else(|| tr("Dator", "Computer").into(), |n| n.to_string_lossy().into_owned()),
             Location::Recent => tr("Senaste", "Recent").into(),
             Location::Trash => tr("Papperskorgen", "Trash").into(),
             Location::Tag(t) => hylla_core::tags::label(t).into(),
@@ -82,6 +84,8 @@ pub struct Tab {
     pub id: u64,
     pub location: Location,
     /// Everything read, and what is shown of it: filtered and sorted.
+    /// The folder itself, once it has been read.
+    pub own: Option<Entry>,
     pub all: Vec<Entry>,
     pub shown: Vec<Entry>,
     pub selected: HashSet<PathBuf>,
@@ -117,12 +121,6 @@ pub struct Tab {
     pub stop: Arc<AtomicBool>,
 }
 
-impl Default for Location {
-    fn default() -> Self {
-        Location::Home
-    }
-}
-
 impl Tab {
     pub fn new(id: u64, location: Location) -> Self {
         Self { id, location, ..Self::default() }
@@ -139,6 +137,7 @@ impl Tab {
             self.view = if self.view == View::Columns { View::List } else { self.view };
         }
         self.location = location;
+        self.own = None;
         self.all.clear();
         self.shown.clear();
         self.lines.clear();
@@ -184,7 +183,9 @@ impl Tab {
         if !matches!(self.location, Location::Recent | Location::Search { .. }) {
             entry::sort(&mut self.shown, self.sort);
         }
-        if self.map && let Some(items) = &self.usage {
+        if self.map
+            && let Some(items) = &self.usage
+        {
             let order: HashMap<_, _> = items.iter().enumerate().map(|(i, x)| (x.path.as_path(), (i, x.size))).collect();
             self.shown.retain_mut(|e| match order.get(e.path.as_path()) {
                 Some((_, size)) if *size > 0 => {
@@ -208,11 +209,7 @@ impl Tab {
             let area = usage::Rect { x: 8.0, y: 8.0, w: size.width - 16.0, h: size.height - 16.0 };
             let sizes: Vec<u64> = self.shown.iter().map(|e| e.size).collect();
             let v = usage::treemap(&sizes, area);
-            return Geometry::Free(
-                v.into_iter()
-                    .map(|r| cosmic::iced::Rectangle { x: r.x, y: r.y, width: r.w, height: r.h })
-                    .collect(),
-            );
+            return Geometry::Free(v.into_iter().map(|r| cosmic::iced::Rectangle { x: r.x, y: r.y, width: r.w, height: r.h }).collect());
         }
         match self.view {
             View::Grid => Geometry::grid(size.width, f32::from(icon)),
@@ -235,6 +232,15 @@ impl Tab {
 
     pub fn selected_paths(&self) -> Vec<PathBuf> {
         self.selection().into_iter().map(|e| e.path.clone()).collect()
+    }
+
+    /// What a drag that begins at `held` takes along: everything selected
+    /// if it is one of them, otherwise only that.
+    pub fn held_with(&self, held: &Path) -> Vec<&Entry> {
+        if self.selected.contains(held) {
+            return self.selection();
+        }
+        self.shown.iter().filter(|e| e.path == held).collect()
     }
 
     pub fn select_only(&mut self, i: usize) {
@@ -424,6 +430,17 @@ mod tests {
         t.press(None, Modifiers::empty(), false);
         t.band(&[1]);
         assert_eq!(picked(&t), ["b"]);
+    }
+
+    #[test]
+    fn a_drag_takes_what_was_held() {
+        let mut t = tab(&["a", "b", "c"]);
+        t.select_paths(&["/x/a".into(), "/x/b".into()]);
+        let names = |t: &Tab, p: &str| t.held_with(Path::new(p)).iter().map(|e| e.name.clone()).collect::<Vec<_>>();
+        assert_eq!(names(&t, "/x/b"), ["a", "b"]);
+        // The selection has not caught up with the press
+        assert_eq!(names(&t, "/x/c"), ["c"]);
+        assert!(names(&t, "/x/gone").is_empty());
     }
 
     #[test]

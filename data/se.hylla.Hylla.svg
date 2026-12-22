@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f7f96"/><stop offset="1" stop-color="#14394a"/></linearGradient>
+    <linearGradient id="a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8ce8f0"/><stop offset="1" stop-color="#4fc3d3"/></linearGradient>
+    <linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd08a"/><stop offset="1" stop-color="#f3a04c"/></linearGradient>
+    <linearGradient id="c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9ea6"/><stop offset="1" stop-color="#e0606f"/></linearGradient>
+    <linearGradient id="p" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#dfe9ee"/></linearGradient>
+  </defs>
+  <rect x="8" y="10" width="112" height="112" rx="27" fill="#000" opacity=".18"/>
+  <rect x="8" y="7" width="112" height="112" rx="27" fill="url(#g)"/>
+  <rect x="9" y="8" width="110" height="110" rx="26" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="2"/>
+  <!-- the upper shelf: papers and binders -->
+  <rect x="29" y="28" width="11" height="31" rx="3" fill="url(#c)"/>
+  <rect x="43" y="24" width="11" height="35" rx="3" fill="url(#b)"/>
+  <rect x="57" y="31" width="9" height="28" rx="3" fill="url(#p)"/>
+  <rect x="73.500" y="26.500" width="11" height="33" rx="3" fill="url(#a)" transform="rotate(14 79 59)"/>
+  <rect x="21" y="59" width="86" height="7" rx="3.500" fill="#eef6f8"/>
+  <rect x="21" y="66" width="86" height="3" rx="1.500" fill="#000" opacity=".16"/>
+  <!-- the lower shelf: a folder -->
+  <path d="M31 77a4 4 0 0 1 4-4h10.500a4 4 0 0 1 2.900 1.200L52 78h21a4 4 0 0 1 4 4v18H31z" fill="#37a0b1"/>
+  <rect x="31" y="82" width="46" height="19" rx="4" fill="url(#a)"/>
+  <rect x="84" y="79" width="14" height="22" rx="3" fill="url(#p)"/>
+  <path d="M87.500 85h7M87.500 89h7M87.500 93h4.500" stroke="#7d98a5" stroke-width="1.800" stroke-linecap="round"/>
+  <rect x="21" y="101" width="86" height="7" rx="3.500" fill="#eef6f8"/>
+</svg>

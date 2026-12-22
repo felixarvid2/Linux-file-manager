@@ -44,9 +44,7 @@ impl Entry {
         let target = if symlink { fs::metadata(path).ok() } else { None };
         let broken = symlink && target.is_none();
         let meta = target.as_ref().unwrap_or(&link);
-        let name = path
-            .file_name()
-            .map_or_else(|| path.to_string_lossy().into_owned(), |n| n.to_string_lossy().into_owned());
+        let name = path.file_name().map_or_else(|| path.to_string_lossy().into_owned(), |n| n.to_string_lossy().into_owned());
         let executable = meta.is_file() && meta.permissions().mode() & 0o111 != 0;
         let kind = if meta.is_dir() { Kind::Folder } else { kind::of_file(&name, executable) };
         Ok(Self {
@@ -70,11 +68,7 @@ impl Entry {
 
     /// The second line under a name: how much is in it.
     pub fn detail(&self) -> String {
-        if self.is_dir() {
-            self.children.map_or_else(String::new, crate::i18n::items)
-        } else {
-            human_size(self.size)
-        }
+        if self.is_dir() { self.children.map_or_else(String::new, crate::i18n::items) } else { human_size(self.size) }
     }
 }
 
@@ -130,13 +124,9 @@ pub fn sort(entries: &mut [Entry], s: Sort) {
         let by_name = || natural_cmp(&a.name, &b.name);
         let ord = match s.by {
             SortBy::Name => by_name(),
-            SortBy::Size => {
-                (a.size, a.children.unwrap_or(0)).cmp(&(b.size, b.children.unwrap_or(0))).then_with(by_name)
-            }
+            SortBy::Size => (a.size, a.children.unwrap_or(0)).cmp(&(b.size, b.children.unwrap_or(0))).then_with(by_name),
             SortBy::Modified => a.modified.cmp(&b.modified).then_with(by_name),
-            SortBy::Kind => {
-                (a.kind, a.extension()).cmp(&(b.kind, b.extension())).then_with(by_name)
-            }
+            SortBy::Kind => (a.kind, a.extension()).cmp(&(b.kind, b.extension())).then_with(by_name),
         };
         if s.descending { ord.reverse() } else { ord }
     });
@@ -238,10 +228,8 @@ pub fn human_size(bytes: u64) -> String {
     format!("{s} {}", units[unit])
 }
 
-const MONTHS_SV: [&str; 12] =
-    ["jan", "feb", "mars", "apr", "maj", "juni", "juli", "aug", "sep", "okt", "nov", "dec"];
-const MONTHS_EN: [&str; 12] =
-    ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTHS_SV: [&str; 12] = ["jan", "feb", "mars", "apr", "maj", "juni", "juli", "aug", "sep", "okt", "nov", "dec"];
+const MONTHS_EN: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /// "idag 14:03", "igår 09:12", "3 mars", "3 mars 2024".
 pub fn human_time(t: SystemTime) -> String {
@@ -260,18 +248,13 @@ fn human_time_at(t: SystemTime, now: &jiff::Zoned) -> String {
         return format!("{} {clock}", tr("igår", "yesterday"));
     }
     let month = if sv() { MONTHS_SV } else { MONTHS_EN }[z.month() as usize - 1];
-    if z.year() == now.year() {
-        format!("{} {month} {clock}", z.day())
-    } else {
-        format!("{} {month} {}", z.day(), z.year())
-    }
+    if z.year() == now.year() { format!("{} {month} {clock}", z.day()) } else { format!("{} {month} {}", z.day(), z.year()) }
 }
 
 /// The full date for the details panel: 2026-12-22 14:03.
 pub fn full_time(t: SystemTime) -> String {
-    zoned(t, jiff::tz::TimeZone::system()).map_or_else(String::new, |z| {
-        format!("{:04}-{:02}-{:02} {:02}:{:02}", z.year(), z.month(), z.day(), z.hour(), z.minute())
-    })
+    zoned(t, jiff::tz::TimeZone::system())
+        .map_or_else(String::new, |z| format!("{:04}-{:02}-{:02} {:02}:{:02}", z.year(), z.month(), z.day(), z.hour(), z.minute()))
 }
 
 fn zoned(t: SystemTime, tz: jiff::tz::TimeZone) -> Option<jiff::Zoned> {
@@ -286,9 +269,7 @@ pub fn hour_now() -> i8 {
 
 /// rwxr-xr-x
 pub fn permissions(mode: u32) -> String {
-    (0..9)
-        .map(|i| if mode & (0o400 >> i) != 0 { ['r', 'w', 'x'][i % 3] } else { '-' })
-        .collect()
+    (0..9).map(|i| if mode & (0o400 >> i) != 0 { ['r', 'w', 'x'][i % 3] } else { '-' }).collect()
 }
 
 #[cfg(test)]

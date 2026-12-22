@@ -89,10 +89,7 @@ impl Pictures {
         }
         wants.retain(|w| {
             !self.making.contains(&w.path)
-                && self
-                    .kept
-                    .get(&w.path)
-                    .is_none_or(|k| k.limit < w.limit || (w.modified.is_some() && k.modified != w.modified))
+                && self.kept.get(&w.path).is_none_or(|k| k.limit < w.limit || (w.modified.is_some() && k.modified != w.modified))
         });
         wants.truncate(AT_ONCE.saturating_sub(self.making.len()));
         self.making.extend(wants.iter().map(|w| w.path.clone()));
@@ -103,10 +100,7 @@ impl Pictures {
 
     pub fn made(&mut self, w: Want, picture: Option<Pixels>) {
         self.making.retain(|p| *p != w.path);
-        self.kept.insert(
-            w.path,
-            Kept { modified: w.modified, limit: w.limit, picture, used: Cell::new(self.clock.get()) },
-        );
+        self.kept.insert(w.path, Kept { modified: w.modified, limit: w.limit, picture, used: Cell::new(self.clock.get()) });
         let size = |k: &Kept| k.picture.as_ref().map_or(0, |p| p.width as usize * p.height as usize * 4);
         let mut total: usize = self.kept.values().map(size).sum();
         while total > MEMORY {

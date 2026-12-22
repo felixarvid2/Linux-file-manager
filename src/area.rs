@@ -3,11 +3,11 @@
 //! items themselves only draw; the geometry says where they are, and only
 //! the ones that can be seen are given.
 
+use std::path::{Path, PathBuf};
+
 use cosmic::iced::advanced::widget::{Tree, tree};
 use cosmic::iced::advanced::{Clipboard, Layout, Shell, Widget, clipboard, layout, mouse, renderer};
-use cosmic::iced::clipboard::dnd::{
-    DndAction, DndDestinationRectangle, DndEvent, OfferEvent, SourceEvent,
-};
+use cosmic::iced::clipboard::dnd::{DndAction, DndDestinationRectangle, DndEvent, OfferEvent, SourceEvent};
 use cosmic::iced::keyboard::{self, Modifiers};
 use cosmic::iced::{Border, Color, Event, Length, Point, Rectangle, Size, Vector};
 use cosmic::{Element, Renderer, Theme};
@@ -20,14 +20,27 @@ use crate::geometry::Geometry;
 pub enum AreaEvent {
     /// The left button went down, on an item or beside them. `corner`: on
     /// the tick mark in the item's corner.
-    Press { item: Option<usize>, mods: Modifiers, corner: bool },
+    Press {
+        item: Option<usize>,
+        mods: Modifiers,
+        corner: bool,
+    },
     /// It came up without a drag in between.
-    Release { item: Option<usize>, mods: Modifiers },
+    Release {
+        item: Option<usize>,
+        mods: Modifiers,
+    },
     Open(usize),
     Middle(usize),
     /// At a point in the window.
-    Menu { item: Option<usize>, at: Point },
-    Band { items: Vec<usize>, mods: Modifiers },
+    Menu {
+        item: Option<usize>,
+        at: Point,
+    },
+    Band {
+        items: Vec<usize>,
+        mods: Modifiers,
+    },
     Hover(Option<usize>),
     Zoom(bool),
     Back,
@@ -36,8 +49,16 @@ pub enum AreaEvent {
     DragEnd,
     /// Something is dragged over an item, or over the folder itself.
     DropHover(Option<Option<usize>>),
-    Drop { item: Option<usize>, mime: String, data: Vec<u8>, action: DndAction },
+    Drop {
+        item: Option<usize>,
+        mime: String,
+        data: Vec<u8>,
+        action: DndAction,
+    },
 }
+
+/// Something that depends on which file is held.
+type Of<'a, T> = Box<dyn Fn(&Path) -> T + 'a>;
 
 pub struct Area<'a, Message> {
     /// The number of each item, and what it looks like.
@@ -49,8 +70,11 @@ pub struct Area<'a, Message> {
     drag_id: u128,
     on: Box<dyn Fn(AreaEvent) -> Message + 'a>,
     /// The files to drag, and what follows the mouse.
-    drag: Option<Box<dyn Fn() -> Files + 'a>>,
-    icon: Option<Box<dyn Fn() -> Element<'static, ()> + 'a>>,
+    drag: Option<Of<'a, Files>>,
+    icon: Option<Of<'a, Element<'static, ()>>>,
+    /// Which file an item is. It is noted when the button goes down: before
+    /// the drag begins the items may have changed places.
+    path: Option<Box<dyn Fn(usize) -> Option<PathBuf> + 'a>>,
     band_color: Color,
     tick: bool,
 }
@@ -71,6 +95,8 @@ struct State {
     action: Option<DndAction>,
     /// Where it was let go. The data comes after the drag has left.
     let_go: Option<usize>,
+    /// The file that was pressed.
+    held: Option<PathBuf>,
 }
 
 const DRAG_AFTER: f32 = 8.0;
@@ -92,6 +118,7 @@ impl<'a, Message> Area<'a, Message> {
             on: Box::new(on),
             drag: None,
             icon: None,
+            path: None,
             band_color: Color::BLACK,
             tick: false,
         }
@@ -99,9 +126,11 @@ impl<'a, Message> Area<'a, Message> {
 
     pub fn drag(
         mut self,
-        files: impl Fn() -> Files + 'a,
-        icon: impl Fn() -> Element<'static, ()> + 'a,
+        path: impl Fn(usize) -> Option<PathBuf> + 'a,
+        files: impl Fn(&Path) -> Files + 'a,
+        icon: impl Fn(&Path) -> Element<'static, ()> + 'a,
     ) -> Self {
+        self.path = Some(Box::new(path));
         self.drag = Some(Box::new(files));
         self.icon = Some(Box::new(icon));
         self
@@ -166,9 +195,7 @@ impl<Message> Widget<Message, Theme, Renderer> for Area<'_, Message> {
             .zip(&mut tree.children)
             .map(|((i, e), tree)| {
                 let r = self.geometry.rect(*i);
-                e.as_widget_mut()
-                    .layout(tree, renderer, &layout::Limits::new(Size::ZERO, r.size()))
-                    .move_to(r.position())
+                e.as_widget_mut().layout(tree, renderer, &layout::Limits::new(Size::ZERO, r.size())).move_to(r.position())
             })
             .collect();
         layout::Node::with_children(Size::new(limits.max().width, self.height), children)
@@ -201,14 +228,14 @@ impl<Message> Widget<Message, Theme, Renderer> for Area<'_, Message> {
                 {
                     let far = from.distance(now) > DRAG_AFTER;
                     if item.is_some() {
-                        if far && let Some(files) = &self.drag {
-                            let files = files();
+                        if far && let (Some(files), Some(path)) = (&self.drag, state.held.take()) {
+                            let files = files(&path);
                             state.pressed = None;
                             if !files.paths.is_empty() {
                                 state.dragging = true;
                                 shell.publish((self.on)(AreaEvent::DragStart));
                                 let icon = self.icon.as_ref().map(|f| {
-                                    let e = f();
+                                    let e = f(&path);
                                     let s = e.as_widget().state();
                                     clipboard::IconSurface::new(e, s, Vector::new(-12.0, -12.0))
                                 });
@@ -262,6 +289,7 @@ impl<Message> Widget<Message, Theme, Renderer> for Area<'_, Message> {
                             }
                             _ => {
                                 state.pressed = Some((p, item));
+                                state.held = item.and_then(|i| self.path.as_ref()?(i));
                                 AreaEvent::Press { item, mods: state.mods, corner }
                             }
                         }
@@ -382,13 +410,7 @@ impl<Message> Widget<Message, Theme, Renderer> for Area<'_, Message> {
         }
     }
 
-    fn drag_destinations(
-        &self,
-        _tree: &Tree,
-        layout: Layout<'_>,
-        _renderer: &Renderer,
-        out: &mut clipboard::DndDestinationRectangles,
-    ) {
+    fn drag_destinations(&self, _tree: &Tree, layout: Layout<'_>, _renderer: &Renderer, out: &mut clipboard::DndDestinationRectangles) {
         let b = layout.bounds();
         out.push(DndDestinationRectangle {
             id: self.drag_id,

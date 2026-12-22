@@ -31,6 +31,8 @@ pub enum PaletteMessage {
 
 pub struct Palette {
     pub query: String,
+    /// Nothing has been written since it was opened.
+    pub untouched: bool,
     pub items: Vec<Choice>,
     pub selected: usize,
     turn: u64,
@@ -91,14 +93,23 @@ impl App {
     pub fn open_palette(&mut self, query: &str) -> Task {
         self.overlay = Some(Overlay::Palette(Palette {
             query: String::new(),
+            untouched: true,
             items: vec![],
             selected: 0,
             turn: 0,
             stop: Arc::default(),
         }));
         let t = self.palette_update(PaletteMessage::Input(query.into()));
+        if let Some(Overlay::Palette(p)) = &mut self.overlay {
+            p.untouched = true;
+        }
         // The path is there to be added to or, by just writing, replaced
         Task::batch([t, text_input::focus(input_id()), text_input::select_all(input_id())])
+    }
+
+    pub fn palette_write(&mut self, query: String) -> Task {
+        let t = self.palette_update(PaletteMessage::Input(query));
+        Task::batch([t, text_input::focus(input_id()), text_input::move_cursor_to_end(input_id())])
     }
 
     fn choices(&self, query: &str) -> Vec<Choice> {
@@ -207,7 +218,7 @@ impl App {
                 p.stop = Arc::default();
                 p.turn += 1;
                 let turn = p.turn;
-                (p.query, p.items, p.selected) = (q, items, 0);
+                (p.query, p.items, p.selected, p.untouched) = (q, items, 0, false);
                 if p.query.trim().chars().count() > 1 && !p.query.starts_with(['/', '~']) {
                     return cosmic::task::future(async move {
                         tokio::time::sleep(Duration::from_millis(160)).await;
@@ -253,7 +264,15 @@ impl App {
                 if let Some(Overlay::Palette(p)) = &mut self.overlay
                     && p.turn == turn
                 {
-                    p.items.extend(found.into_iter().map(|e| {
+                    let known: Vec<PathBuf> = p
+                        .items
+                        .iter()
+                        .filter_map(|c| match &c.message {
+                            Message::Go(Location::Dir(d)) => Some(d.clone()),
+                            _ => None,
+                        })
+                        .collect();
+                    p.items.extend(found.into_iter().filter(|e| !known.contains(&e.path)).map(|e| {
                         let dir = e.path.parent().map(tilde).unwrap_or_default();
                         entry_choice(e, dir)
                     }));
@@ -343,7 +362,8 @@ impl App {
             );
         }
         if p.items.is_empty() {
-            list = list.push(container(small(tr("Inga träffar", "No matches")).class(cosmic::theme::Text::Color(look.dim))).padding([12, 14]));
+            list =
+                list.push(container(small(tr("Inga träffar", "No matches")).class(cosmic::theme::Text::Color(look.dim))).padding([12, 14]));
         }
         c = c.push(container(list).padding([8, 0, 0, 0]));
         let hint = tr("↑↓ välj   Enter öppna   Tab fyll i   Esc stäng", "↑↓ choose   Enter open   Tab fill in   Esc close");

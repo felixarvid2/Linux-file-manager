@@ -9,8 +9,17 @@ use cosmic::iced::{Point, Rectangle, Size};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Geometry {
-    Grid { cols: usize, cell: Size, gap: f32, pad: f32 },
-    List { row: f32, width: f32, pad: f32 },
+    Grid {
+        cols: usize,
+        cell: Size,
+        gap: f32,
+        pad: f32,
+    },
+    List {
+        row: f32,
+        width: f32,
+        pad: f32,
+    },
     /// Any rectangles: the disk usage map.
     Free(Vec<Rectangle>),
 }
@@ -44,16 +53,12 @@ impl Geometry {
     pub fn rect(&self, i: usize) -> Rectangle {
         match self {
             Geometry::Grid { cols, cell, gap, pad } => Rectangle::new(
-                Point::new(
-                    pad + (i % cols) as f32 * (cell.width + gap),
-                    pad + (i / cols) as f32 * (cell.height + gap),
-                ),
+                Point::new(pad + (i % cols) as f32 * (cell.width + gap), pad + (i / cols) as f32 * (cell.height + gap)),
                 *cell,
             ),
-            Geometry::List { row, width, pad } => Rectangle::new(
-                Point::new(*pad, pad + i as f32 * row),
-                Size::new((width - 2.0 * pad).max(1.0), *row),
-            ),
+            Geometry::List { row, width, pad } => {
+                Rectangle::new(Point::new(*pad, pad + i as f32 * row), Size::new((width - 2.0 * pad).max(1.0), *row))
+            }
             Geometry::Free(v) => v.get(i).copied().unwrap_or_default(),
         }
     }
@@ -110,9 +115,7 @@ impl Geometry {
 
     /// The items a rubber band touches.
     pub fn inside(&self, band: Rectangle, count: usize) -> Vec<usize> {
-        self.visible(band.y, band.height, count)
-            .filter(|i| self.rect(*i).intersection(&band).is_some())
-            .collect()
+        self.visible(band.y, band.height, count).filter(|i| self.rect(*i).intersection(&band).is_some()).collect()
     }
 
     /// Where an arrow key leads from `from`.
@@ -133,11 +136,29 @@ impl Geometry {
             Dir::Up => i.checked_sub(cols).unwrap_or(i),
             // From the next to last row down to a last row that is shorter
             Dir::Down if i + cols > last && i / cols < last / cols => last,
-            Dir::Down => if i + cols > last { i } else { i + cols },
+            Dir::Down => {
+                if i + cols > last {
+                    i
+                } else {
+                    i + cols
+                }
+            }
             Dir::Home => 0,
             Dir::End => last,
-            Dir::PageUp => if i >= rows { i - rows } else { i % cols },
-            Dir::PageDown => if i + rows > last { last } else { i + rows },
+            Dir::PageUp => {
+                if i >= rows {
+                    i - rows
+                } else {
+                    i % cols
+                }
+            }
+            Dir::PageDown => {
+                if i + rows > last {
+                    last
+                } else {
+                    i + rows
+                }
+            }
         })
     }
 }

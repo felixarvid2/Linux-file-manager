@@ -97,7 +97,8 @@ mod tests {
         let f = d.path().join("a.toml");
         assert_eq!(load(&f), Ok(vec![]));
         let start = EXAMPLE.find("# [[action]]").unwrap();
-        let text: String = EXAMPLE[start..].lines().map(|l| l.trim_start_matches("# ").trim_start_matches('#').to_string() + "\n").collect();
+        let text: String =
+            EXAMPLE[start..].lines().map(|l| l.trim_start_matches("# ").trim_start_matches('#').to_string() + "\n").collect();
         std::fs::write(&f, text).unwrap();
         let v = load(&f).unwrap();
         assert_eq!(v.len(), 2);

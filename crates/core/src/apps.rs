@@ -63,7 +63,10 @@ fn parse(text: &str) -> Option<App> {
     for line in text.lines().map(str::trim) {
         if line.starts_with('[') {
             inside = line == "[Desktop Entry]";
-        } else if inside && !line.starts_with('#') && let Some((k, v)) = line.split_once('=') {
+        } else if inside
+            && !line.starts_with('#')
+            && let Some((k, v)) = line.split_once('=')
+        {
             map.insert(k.trim_end(), v.trim_start());
         }
     }
@@ -117,8 +120,7 @@ impl Defaults {
 
 /// Text formats that a plain text editor can open too.
 fn is_text(mime: &str) -> bool {
-    mime.starts_with("text/")
-        || ["json", "xml", "toml", "yaml", "x-shellscript", "javascript"].iter().any(|t| mime.ends_with(t))
+    mime.starts_with("text/") || ["json", "xml", "toml", "yaml", "x-shellscript", "javascript"].iter().any(|t| mime.ends_with(t))
 }
 
 /// The programs that can open the type, the default first.
@@ -204,8 +206,7 @@ pub fn split(command: &str) -> Vec<String> {
 pub fn expand(exec: &str, files: &[PathBuf], name: &str) -> Vec<Vec<std::ffi::OsString>> {
     let words = split(exec);
     let single = words.iter().any(|w| w.contains("%f") || w.contains("%u"));
-    let groups: Vec<&[PathBuf]> =
-        if single && files.len() > 1 { files.chunks(1).collect() } else { vec![files] };
+    let groups: Vec<&[PathBuf]> = if single && files.len() > 1 { files.chunks(1).collect() } else { vec![files] };
     groups
         .into_iter()
         .map(|files| {
@@ -370,11 +371,7 @@ mod tests {
 
     #[test]
     fn defaults_come_first() {
-        let app = |id: &str, m: &[&str]| App {
-            id: id.into(),
-            mimes: m.iter().map(|s| (*s).into()).collect(),
-            ..App::default()
-        };
+        let app = |id: &str, m: &[&str]| App { id: id.into(), mimes: m.iter().map(|s| (*s).into()).collect(), ..App::default() };
         let apps = [app("a.desktop", &["text/plain"]), app("b.desktop", &["text/plain", "image/png"]), app("r.desktop", &["text/rust"])];
         let mut d = Defaults::default();
         d.read("[Added Associations]\ntext/plain=a.desktop\n[Default Applications]\ntext/plain=saknas.desktop;b.desktop\n");

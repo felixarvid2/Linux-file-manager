@@ -52,11 +52,7 @@ impl Progress {
     }
 
     pub(crate) fn check(&self) -> io::Result<()> {
-        if self.cancelled.load(Relaxed) {
-            Err(io::Error::new(io::ErrorKind::Interrupted, tr("avbrutet", "cancelled")))
-        } else {
-            Ok(())
-        }
+        if self.cancelled.load(Relaxed) { Err(io::Error::new(io::ErrorKind::Interrupted, tr("avbrutet", "cancelled"))) } else { Ok(()) }
     }
 }
 
@@ -123,9 +119,7 @@ fn is_inside(path: &Path, dir: &Path) -> bool {
 /// "bild.jpg" → "bild (kopia).jpg", "bild (kopia 2).jpg"… the first free one.
 pub fn free_copy_name(path: &Path) -> PathBuf {
     let word = tr("kopia", "copy");
-    numbered(path, |stem, n| {
-        if n == 1 { format!("{stem} ({word})") } else { format!("{stem} ({word} {n})") }
-    })
+    numbered(path, |stem, n| if n == 1 { format!("{stem} ({word})") } else { format!("{stem} ({word} {n})") })
 }
 
 /// "Ny mapp", "Ny mapp 2"…
@@ -138,11 +132,7 @@ fn numbered(path: &Path, f: impl Fn(&str, usize) -> String) -> PathBuf {
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     let is_dir = path.is_dir();
     let ext = if is_dir { String::new() } else { crate::kind::extension(&name) };
-    let (stem, ext) = if ext.is_empty() {
-        (name.as_ref(), "")
-    } else {
-        name.split_at(name.len() - ext.len() - 1)
-    };
+    let (stem, ext) = if ext.is_empty() { (name.as_ref(), "") } else { name.split_at(name.len() - ext.len() - 1) };
     (1..).map(|n| path.with_file_name(f(stem, n) + ext)).find(|p| !exists(p)).expect("endless")
 }
 
@@ -232,10 +222,7 @@ impl<'a> Worker<'a> {
                     return Ok(Some((to, true)));
                 }
                 if there.is_dir() {
-                    return Err(io::Error::other(tr(
-                        "en mapp har samma namn",
-                        "a folder has the same name",
-                    )));
+                    return Err(io::Error::other(tr("en mapp har samma namn", "a folder has the same name")));
                 }
                 Ok(Some((to, false)))
             }
@@ -265,14 +252,7 @@ impl<'a> Worker<'a> {
         }
     }
 
-    fn copy_inner(
-        &mut self,
-        src: &Path,
-        to: &Path,
-        merge: bool,
-        record: bool,
-        sources: &mut Vec<PathBuf>,
-    ) -> io::Result<()> {
+    fn copy_inner(&mut self, src: &Path, to: &Path, merge: bool, record: bool, sources: &mut Vec<PathBuf>) -> io::Result<()> {
         let meta = src.symlink_metadata()?;
         let kind = meta.file_type();
         self.progress.at(src);
@@ -317,11 +297,7 @@ impl<'a> Worker<'a> {
             )));
         }
         let tmp = temp_name(to);
-        let result = if kind.is_symlink() {
-            symlink(fs::read_link(src)?, &tmp)
-        } else {
-            copy_data(src, &tmp, &meta, self.progress)
-        };
+        let result = if kind.is_symlink() { symlink(fs::read_link(src)?, &tmp) } else { copy_data(src, &tmp, &meta, self.progress) };
         if let Err(e) = result.and_then(|()| self.place(&tmp, to)) {
             let _ = fs::remove_file(&tmp);
             return Err(e);
@@ -697,12 +673,9 @@ pub fn undo(change: Change, progress: &Progress) -> Outcome {
             // Renames may have swapped names: then the same two steps back
             let from: std::collections::HashSet<_> = pairs.iter().map(|p| &p.0).collect();
             if pairs.iter().any(|(_, to)| from.contains(to)) {
-                let back: Vec<_> = pairs
-                    .iter()
-                    .filter_map(|(a, b)| Some((b.clone(), a.file_name()?.to_string_lossy().into_owned())))
-                    .collect();
-                return rename_all(&back)
-                    .unwrap_or_else(|e| Outcome { errors: vec![e], ..Outcome::default() });
+                let back: Vec<_> =
+                    pairs.iter().filter_map(|(a, b)| Some((b.clone(), a.file_name()?.to_string_lossy().into_owned()))).collect();
+                return rename_all(&back).unwrap_or_else(|e| Outcome { errors: vec![e], ..Outcome::default() });
             }
             let mut w = Worker::new(progress, OnConflict::Skip);
             for (from, to) in pairs.iter().rev() {
@@ -875,10 +848,7 @@ mod tests {
         for f in [copy, move_files] {
             let o = f(&[a.join("mapp")], &b, OnConflict::Replace, &Progress::default());
             assert!(o.errors.is_empty(), "{:?}", o.errors);
-            assert_eq!(
-                tree(&b),
-                ["mapp", "mapp/egen=kvar", "mapp/ett=1", "mapp/länk", "mapp/under", "mapp/under/två=2"]
-            );
+            assert_eq!(tree(&b), ["mapp", "mapp/egen=kvar", "mapp/ett=1", "mapp/länk", "mapp/under", "mapp/under/två=2"]);
             let back = go(o.change);
             assert!(back.errors.is_empty(), "{:?}", back.errors);
             assert_eq!((tree(&a), tree(&b)), (before_a.clone(), before_b.clone()));

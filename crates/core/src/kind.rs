@@ -63,37 +63,29 @@ pub fn extension(name: &str) -> String {
 pub fn of_file(name: &str, executable: bool) -> Kind {
     let ext = extension(name);
     match ext.as_str() {
-        "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp" | "ico" | "tif" | "tiff" | "svg" | "svgz"
-        | "avif" | "heic" | "jxl" | "xcf" | "psd" | "kra" | "raw" | "cr2" | "nef" | "arw" | "dng" => {
-            Kind::Image
-        }
-        "mp4" | "mkv" | "webm" | "avi" | "mov" | "m4v" | "mpg" | "mpeg" | "wmv" | "flv" | "ogv" | "m2ts" => {
-            Kind::Video
-        }
-        "mp3" | "flac" | "ogg" | "oga" | "opus" | "wav" | "m4a" | "aac" | "wma" | "aiff" | "mid" | "midi" => {
-            Kind::Audio
-        }
+        "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp" | "ico" | "tif" | "tiff" | "svg" | "svgz" | "avif" | "heic" | "jxl" | "xcf"
+        | "psd" | "kra" | "raw" | "cr2" | "nef" | "arw" | "dng" => Kind::Image,
+        "mp4" | "mkv" | "webm" | "avi" | "mov" | "m4v" | "mpg" | "mpeg" | "wmv" | "flv" | "ogv" | "m2ts" => Kind::Video,
+        "mp3" | "flac" | "ogg" | "oga" | "opus" | "wav" | "m4a" | "aac" | "wma" | "aiff" | "mid" | "midi" => Kind::Audio,
         "pdf" => Kind::Pdf,
         "doc" | "docx" | "odt" | "rtf" | "epub" | "mobi" | "pages" => Kind::Document,
         "xls" | "xlsx" | "ods" | "csv" | "tsv" | "numbers" => Kind::Sheet,
         "ppt" | "pptx" | "odp" | "key" => Kind::Slides,
-        "zip" | "tar" | "tar.gz" | "tgz" | "tar.xz" | "txz" | "tar.zst" | "tzst" | "tar.bz2" | "tbz2" | "gz"
-        | "xz" | "zst" | "bz2" | "7z" | "rar" | "cpio" | "jar" => Kind::Archive,
+        "zip" | "tar" | "tar.gz" | "tgz" | "tar.xz" | "txz" | "tar.zst" | "tzst" | "tar.bz2" | "tbz2" | "gz" | "xz" | "zst" | "bz2"
+        | "7z" | "rar" | "cpio" | "jar" => Kind::Archive,
         "iso" | "img" | "qcow2" | "vmdk" | "vdi" | "raw.xz" => Kind::Disk,
         "deb" | "rpm" | "flatpak" | "flatpakref" | "appimage" | "apk" | "snap" => Kind::Package,
         "ttf" | "otf" | "woff" | "woff2" | "ttc" => Kind::Font,
-        "rs" | "py" | "js" | "mjs" | "ts" | "tsx" | "jsx" | "c" | "h" | "cpp" | "cc" | "hpp" | "go" | "java"
-        | "kt" | "rb" | "php" | "pl" | "lua" | "sh" | "bash" | "zsh" | "fish" | "html" | "htm" | "css" | "scss"
-        | "json" | "jsonc" | "toml" | "yaml" | "yml" | "xml" | "ron" | "sql" | "swift" | "zig" | "hs" | "ml"
-        | "ex" | "exs" | "r" | "jl" | "nix" | "cmake" | "mk" | "patch" | "diff" | "vue" | "svelte" | "asm"
-        | "s" | "glsl" | "wgsl" | "proto" | "qml" | "vala" | "cs" | "dart" => Kind::Code,
-        "txt" | "md" | "markdown" | "rst" | "org" | "log" | "ini" | "conf" | "cfg" | "desktop" | "service"
-        | "timer" | "socket" | "rules" | "tex" | "srt" | "nfo" | "env" | "lock" => Kind::Text,
+        "rs" | "py" | "js" | "mjs" | "ts" | "tsx" | "jsx" | "c" | "h" | "cpp" | "cc" | "hpp" | "go" | "java" | "kt" | "rb" | "php"
+        | "pl" | "lua" | "sh" | "bash" | "zsh" | "fish" | "html" | "htm" | "css" | "scss" | "json" | "jsonc" | "toml" | "yaml" | "yml"
+        | "xml" | "ron" | "sql" | "swift" | "zig" | "hs" | "ml" | "ex" | "exs" | "r" | "jl" | "nix" | "cmake" | "mk" | "patch" | "diff"
+        | "vue" | "svelte" | "asm" | "s" | "glsl" | "wgsl" | "proto" | "qml" | "vala" | "cs" | "dart" => Kind::Code,
+        "txt" | "md" | "markdown" | "rst" | "org" | "log" | "ini" | "conf" | "cfg" | "desktop" | "service" | "timer" | "socket"
+        | "rules" | "tex" | "srt" | "nfo" | "env" | "lock" => Kind::Text,
         _ => match name {
-            "Makefile" | "Dockerfile" | "Containerfile" | "justfile" | "Justfile" | "CMakeLists.txt"
-            | "meson.build" => Kind::Code,
-            "README" | "LICENSE" | "COPYING" | "NEWS" | "AUTHORS" | "ChangeLog" | ".gitignore" | ".bashrc"
-            | ".profile" | ".bash_profile" | ".zshrc" | ".gitconfig" => Kind::Text,
+            "Makefile" | "Dockerfile" | "Containerfile" | "justfile" | "Justfile" | "CMakeLists.txt" | "meson.build" => Kind::Code,
+            "README" | "LICENSE" | "COPYING" | "NEWS" | "AUTHORS" | "ChangeLog" | ".gitignore" | ".bashrc" | ".profile"
+            | ".bash_profile" | ".zshrc" | ".gitconfig" => Kind::Text,
             _ if executable => Kind::Program,
             _ => Kind::Other,
         },

@@ -89,10 +89,16 @@ fn glyph_role(role: Role) -> &'static str {
         Role::Documents => r#"<path d="M6 3h8.5L19 7.5V21H6zM9.5 12h6M9.5 16h6"/>"#,
         Role::Downloads => r#"<path d="M12 3.5v12M7 11l5 5 5-5M4.5 20.5h15"/>"#,
         Role::Music => r#"<path d="M9 18V5.5l11-2V16"/><circle cx="6.3" cy="18" r="2.7"/><circle cx="17.3" cy="16" r="2.7"/>"#,
-        Role::Pictures => r#"<rect x="3" y="4.5" width="18" height="15" rx="2.2"/><path d="m4 17 5-5.5 4 4 2.6-2.6L20.500 17.500"/><circle cx="15.7" cy="9" r="1.3"/>"#,
+        Role::Pictures => {
+            r#"<rect x="3" y="4.5" width="18" height="15" rx="2.2"/><path d="m4 17 5-5.5 4 4 2.6-2.6L20.500 17.500"/><circle cx="15.7" cy="9" r="1.3"/>"#
+        }
         Role::Videos => r#"<rect x="3" y="5" width="18" height="14" rx="2.2"/><path d="m10 9 5 3-5 3z"/>"#,
-        Role::Public => r#"<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-4 2.700-6 6-6s6 2 6 6M16 5a3.500 3.500 0 0 1 0 6.500M18 14.500c2 .8 3 2.700 3 5.500"/>"#,
-        Role::Templates => r#"<rect x="3.500" y="3.500" width="17" height="5" rx="1.300"/><rect x="3.500" y="12" width="7.500" height="8.500" rx="1.300"/><path d="M14.500 13h6M14.500 17h6"/>"#,
+        Role::Public => {
+            r#"<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-4 2.700-6 6-6s6 2 6 6M16 5a3.500 3.500 0 0 1 0 6.500M18 14.500c2 .8 3 2.700 3 5.500"/>"#
+        }
+        Role::Templates => {
+            r#"<rect x="3.500" y="3.500" width="17" height="5" rx="1.300"/><rect x="3.500" y="12" width="7.500" height="8.500" rx="1.300"/><path d="M14.500 13h6M14.500 17h6"/>"#
+        }
     }
 }
 
@@ -116,20 +122,34 @@ pub fn file(kind: Kind) -> Handle {
 fn glyph_kind(kind: Kind) -> &'static str {
     match kind {
         Kind::Folder | Kind::Other => "",
-        Kind::Image => r#"<path d="m2.500 18.500 6-7.500 4.500 5.500 3-3.500 5.500 5.500z" fill="white"/><circle cx="16.500" cy="7" r="2.200" fill="white"/>"#,
+        Kind::Image => {
+            r#"<path d="m2.500 18.500 6-7.500 4.500 5.500 3-3.500 5.500 5.500z" fill="white"/><circle cx="16.500" cy="7" r="2.200" fill="white"/>"#
+        }
         Kind::Video => r#"<path d="M7.500 5.200v13.600L18.500 12z" fill="white"/>"#,
-        Kind::Audio => r#"<path d="M9 17.500V6l10-2v11.500"/><circle cx="6.500" cy="17.500" r="2.500" fill="white"/><circle cx="16.500" cy="15.500" r="2.500" fill="white"/>"#,
-        Kind::Pdf => r#"<path d="M4.500 19.500c4-2.500 8.500-10.500 7.700-14.500-.3-1.300-2-1.200-2 .4 0 4.600 4.600 10.400 9 10.300 1.600 0 1.500-1.700 0-2-3.700-.7-10.600 1.200-14.200 3.500-1.500 1-1.400 2.900-.5 2.300z"/>"#,
+        Kind::Audio => {
+            r#"<path d="M9 17.500V6l10-2v11.500"/><circle cx="6.500" cy="17.500" r="2.500" fill="white"/><circle cx="16.500" cy="15.500" r="2.500" fill="white"/>"#
+        }
+        Kind::Pdf => {
+            r#"<path d="M4.500 19.500c4-2.500 8.500-10.500 7.700-14.500-.3-1.300-2-1.200-2 .4 0 4.600 4.600 10.400 9 10.300 1.600 0 1.500-1.700 0-2-3.700-.7-10.600 1.200-14.200 3.500-1.500 1-1.400 2.900-.5 2.300z"/>"#
+        }
         Kind::Document => r#"<path d="M4 5.500h16M4 10h16M4 14.500h16M4 19h9"/>"#,
-        Kind::Sheet => r#"<rect x="3.500" y="4.500" width="17" height="15" rx="1.800"/><path d="M3.500 9.500h17M3.500 14.500h17M10 4.500v15"/>"#,
-        Kind::Slides => r#"<path d="M12 12V3.500A8.500 8.500 0 1 0 20.500 12z"/><path d="M15.500 8.500V3.800a8 8 0 0 1 4.700 4.700z" fill="white"/>"#,
-        Kind::Archive => r#"<path d="M12 2v2.500M12 7v2.500"/><rect x="8.700" y="12.500" width="6.600" height="8" rx="1.500"/><path d="M12 16v1.500"/>"#,
+        Kind::Sheet => {
+            r#"<rect x="3.500" y="4.500" width="17" height="15" rx="1.800"/><path d="M3.500 9.500h17M3.500 14.500h17M10 4.500v15"/>"#
+        }
+        Kind::Slides => {
+            r#"<path d="M12 12V3.500A8.500 8.500 0 1 0 20.500 12z"/><path d="M15.500 8.500V3.800a8 8 0 0 1 4.700 4.700z" fill="white"/>"#
+        }
+        Kind::Archive => {
+            r#"<path d="M12 2v2.500M12 7v2.500"/><rect x="8.700" y="12.500" width="6.600" height="8" rx="1.500"/><path d="M12 16v1.500"/>"#
+        }
         Kind::Code => r#"<path d="m7.500 7-5 5 5 5M16.500 7l5 5-5 5M13.700 5l-3.400 14"/>"#,
         Kind::Text => r#"<path d="M4 7h16M4 12h16M4 17h10"/>"#,
         Kind::Font => r#"<path d="M4.500 19.500 12 4.500l7.500 15M7.500 14h9"/>"#,
         Kind::Disk => r#"<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.500"/>"#,
         Kind::Package => r#"<path d="m12 3 8.500 4.500v9L12 21l-8.500-4.500v-9zM3.800 7.700 12 12l8.200-4.300M12 12v9"/>"#,
-        Kind::Program => r#"<rect x="2.500" y="4.500" width="19" height="15" rx="2.500"/><path d="m7 9.500 3 2.500-3 2.500M12.500 15h4.500"/>"#,
+        Kind::Program => {
+            r#"<rect x="2.500" y="4.500" width="19" height="15" rx="2.500"/><path d="m7 9.500 3 2.500-3 2.500M12.500 15h4.500"/>"#
+        }
     }
 }
 
@@ -140,15 +160,33 @@ pub fn icon(name: &'static str, size: u16) -> cosmic::widget::icon::Icon {
         return cosmic::widget::icon::from_name(name).size(size).icon();
     };
     let body = match own {
-        "grid" => r#"<rect x="2" y="2" width="5" height="5" rx="1.300"/><rect x="9" y="2" width="5" height="5" rx="1.300"/><rect x="2" y="9" width="5" height="5" rx="1.300"/><rect x="9" y="9" width="5" height="5" rx="1.300"/>"#,
-        "list" => r#"<rect x="2" y="2.500" width="2.500" height="2.500" rx=".8"/><rect x="6.500" y="3" width="7.500" height="1.500" rx=".75"/><rect x="2" y="6.750" width="2.500" height="2.500" rx=".8"/><rect x="6.500" y="7.250" width="7.500" height="1.500" rx=".75"/><rect x="2" y="11" width="2.500" height="2.500" rx=".8"/><rect x="6.500" y="11.500" width="7.500" height="1.500" rx=".75"/>"#,
-        "columns" => r#"<rect x="1.500" y="2.500" width="3.500" height="11" rx="1.200"/><rect x="6.250" y="2.500" width="3.500" height="11" rx="1.200"/><rect x="11" y="2.500" width="3.500" height="11" rx="1.200" fill-opacity=".5"/>"#,
-        "map" => r#"<rect x="2" y="2" width="7" height="12" rx="1.300"/><rect x="10.200" y="2" width="3.800" height="7" rx="1.200"/><rect x="10.200" y="10.200" width="3.800" height="3.800" rx="1.200" fill-opacity=".5"/>"#,
-        "split" => r#"<path fill-rule="evenodd" d="M3.500 2.500h9A1.500 1.500 0 0 1 14 4v8a1.500 1.500 0 0 1-1.500 1.500h-9A1.500 1.500 0 0 1 2 12V4a1.500 1.500 0 0 1 1.500-1.500zM3.500 4v8h3.750V4zM8.750 4v8h3.750V4z"/>"#,
-        "preview" => r#"<path fill-rule="evenodd" d="M3.500 2.500h9A1.500 1.500 0 0 1 14 4v8a1.500 1.500 0 0 1-1.500 1.500h-9A1.500 1.500 0 0 1 2 12V4a1.500 1.500 0 0 1 1.500-1.500zM3.500 4v8h5V4z"/>"#,
-        "sidebar" => r#"<path fill-rule="evenodd" d="M3.500 2.500h9A1.500 1.500 0 0 1 14 4v8a1.500 1.500 0 0 1-1.500 1.500h-9A1.500 1.500 0 0 1 2 12V4a1.500 1.500 0 0 1 1.500-1.500zM7 4v8h5.500V4z"/>"#,
-        "shelf" => r#"<rect x="1.500" y="11.500" width="13" height="1.700" rx=".85"/><rect x="3" y="3" width="2.600" height="7.300" rx=".8"/><rect x="6.600" y="4.500" width="2.600" height="5.800" rx=".8"/><rect x="10.300" y="3.300" width="2.500" height="7" rx=".8" fill-opacity=".5"/>"#,
-        "branch" => r#"<path fill="none" stroke="currentColor" stroke-width="1.500" d="M4.500 5.500v5M11.500 5.500c0 3-7 2-7 5"/><circle cx="4.500" cy="3.700" r="1.900"/><circle cx="4.500" cy="12.300" r="1.900"/><circle cx="11.500" cy="3.700" r="1.900"/>"#,
+        "grid" => {
+            r#"<rect x="2" y="2" width="5" height="5" rx="1.300"/><rect x="9" y="2" width="5" height="5" rx="1.300"/><rect x="2" y="9" width="5" height="5" rx="1.300"/><rect x="9" y="9" width="5" height="5" rx="1.300"/>"#
+        }
+        "list" => {
+            r#"<rect x="2" y="2.500" width="2.500" height="2.500" rx=".8"/><rect x="6.500" y="3" width="7.500" height="1.500" rx=".75"/><rect x="2" y="6.750" width="2.500" height="2.500" rx=".8"/><rect x="6.500" y="7.250" width="7.500" height="1.500" rx=".75"/><rect x="2" y="11" width="2.500" height="2.500" rx=".8"/><rect x="6.500" y="11.500" width="7.500" height="1.500" rx=".75"/>"#
+        }
+        "columns" => {
+            r#"<rect x="1.500" y="2.500" width="3.500" height="11" rx="1.200"/><rect x="6.250" y="2.500" width="3.500" height="11" rx="1.200"/><rect x="11" y="2.500" width="3.500" height="11" rx="1.200" fill-opacity=".5"/>"#
+        }
+        "map" => {
+            r#"<rect x="2" y="2" width="7" height="12" rx="1.300"/><rect x="10.200" y="2" width="3.800" height="7" rx="1.200"/><rect x="10.200" y="10.200" width="3.800" height="3.800" rx="1.200" fill-opacity=".5"/>"#
+        }
+        "split" => {
+            r#"<path fill-rule="evenodd" d="M3.500 2.500h9A1.500 1.500 0 0 1 14 4v8a1.500 1.500 0 0 1-1.500 1.500h-9A1.500 1.500 0 0 1 2 12V4a1.500 1.500 0 0 1 1.500-1.500zM3.500 4v8h3.750V4zM8.750 4v8h3.750V4z"/>"#
+        }
+        "preview" => {
+            r#"<path fill-rule="evenodd" d="M3.500 2.500h9A1.500 1.500 0 0 1 14 4v8a1.500 1.500 0 0 1-1.500 1.500h-9A1.500 1.500 0 0 1 2 12V4a1.500 1.500 0 0 1 1.500-1.500zM3.500 4v8h5V4z"/>"#
+        }
+        "sidebar" => {
+            r#"<path fill-rule="evenodd" d="M3.500 2.500h9A1.500 1.500 0 0 1 14 4v8a1.500 1.500 0 0 1-1.500 1.500h-9A1.500 1.500 0 0 1 2 12V4a1.500 1.500 0 0 1 1.500-1.500zM7 4v8h5.500V4z"/>"#
+        }
+        "shelf" => {
+            r#"<rect x="1.500" y="11.500" width="13" height="1.700" rx=".85"/><rect x="3" y="3" width="2.600" height="7.300" rx=".8"/><rect x="6.600" y="4.500" width="2.600" height="5.800" rx=".8"/><rect x="10.300" y="3.300" width="2.500" height="7" rx=".8" fill-opacity=".5"/>"#
+        }
+        "branch" => {
+            r#"<path fill="none" stroke="currentColor" stroke-width="1.500" d="M4.500 5.500v5M11.500 5.500c0 3-7 2-7 5"/><circle cx="4.500" cy="3.700" r="1.900"/><circle cx="4.500" cy="12.300" r="1.900"/><circle cx="11.500" cy="3.700" r="1.900"/>"#
+        }
         "dot" => r#"<circle cx="8" cy="8" r="4.500"/>"#,
         _ => "",
     };
@@ -175,10 +213,36 @@ mod tests {
         save("back".into(), folder_back(teal));
         save("front-none".into(), folder_front(teal, None, false));
         save("front-low".into(), folder_front(teal, None, true));
-        for r in [Role::Home, Role::Desktop, Role::Documents, Role::Downloads, Role::Music, Role::Pictures, Role::Videos, Role::Public, Role::Templates] {
+        for r in [
+            Role::Home,
+            Role::Desktop,
+            Role::Documents,
+            Role::Downloads,
+            Role::Music,
+            Role::Pictures,
+            Role::Videos,
+            Role::Public,
+            Role::Templates,
+        ] {
             save(format!("front-{r:?}"), folder_front(teal, Some(r), false));
         }
-        for k in [Kind::Image, Kind::Video, Kind::Audio, Kind::Pdf, Kind::Document, Kind::Sheet, Kind::Slides, Kind::Archive, Kind::Code, Kind::Text, Kind::Font, Kind::Disk, Kind::Package, Kind::Program, Kind::Other] {
+        for k in [
+            Kind::Image,
+            Kind::Video,
+            Kind::Audio,
+            Kind::Pdf,
+            Kind::Document,
+            Kind::Sheet,
+            Kind::Slides,
+            Kind::Archive,
+            Kind::Code,
+            Kind::Text,
+            Kind::Font,
+            Kind::Disk,
+            Kind::Package,
+            Kind::Program,
+            Kind::Other,
+        ] {
             save(format!("file-{k:?}"), file(k));
         }
     }

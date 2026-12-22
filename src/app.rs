@@ -47,6 +47,8 @@ pub struct Flags {
 /// What reading a place gave.
 #[derive(Debug, Clone, Default)]
 pub struct Listing {
+    /// The folder itself.
+    own: Option<Entry>,
     pub entries: Vec<Entry>,
     pub trash: Vec<TrashItem>,
 }
@@ -55,7 +57,9 @@ pub struct Listing {
 pub enum Message {
     Nothing,
     Do(Cmd),
-    Key(Key, Modifiers, bool),
+    /// A key; whether something in the window has taken it; and what it
+    /// writes, which the key alone does not tell (Shift+7 is / in Swedish).
+    Key(Key, Modifiers, bool, Option<String>),
     Go(Location),
     GoTab(Location),
     /// To the folder of a file, with it selected.
@@ -187,6 +191,8 @@ pub enum Overlay {
     Palette(Palette),
     Dialog(Box<Dialog>),
     Quick,
+    /// The sidebar, on top of the files in a narrow window.
+    Sidebar,
 }
 
 pub struct App {
@@ -234,13 +240,8 @@ pub fn find_id() -> Id {
     Id::new("find")
 }
 
-pub fn blocking<T: Send + 'static>(
-    f: impl FnOnce() -> T + Send + 'static,
-    done: impl FnOnce(T) -> Message + Send + 'static,
-) -> Task {
-    cosmic::task::future(async move {
-        cosmic::Action::App(tokio::task::spawn_blocking(f).await.map_or(Message::Nothing, done))
-    })
+pub fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static, done: impl FnOnce(T) -> Message + Send + 'static) -> Task {
+    cosmic::task::future(async move { cosmic::Action::App(tokio::task::spawn_blocking(f).await.map_or(Message::Nothing, done)) })
 }
 
 fn unfocus() -> Task {
@@ -352,9 +353,10 @@ impl Application for App {
             Subscription::run_with(dirs, |d| watch(d.clone())),
             Subscription::run(udisks::watch).map(Message::Watching),
             event::listen_with(|e, status, _| match e {
-                cosmic::iced::Event::Keyboard(keyboard::Event::KeyPressed { key, modifiers, .. }) => {
+                cosmic::iced::Event::Keyboard(keyboard::Event::KeyPressed { key, modifiers, text, .. }) => {
                     let captured = status == event::Status::Captured;
-                    (!captured || key == Key::Named(Named::Escape)).then_some(Message::Key(key, modifiers, captured))
+                    let written = text.filter(|t| !t.is_empty() && !t.chars().any(char::is_control)).map(|t| t.to_string());
+                    (!captured || key == Key::Named(Named::Escape)).then_some(Message::Key(key, modifiers, captured, written))
                 }
                 cosmic::iced::Event::Window(window::Event::Focused) => Some(Message::Changed(vec![])),
                 _ => None,
@@ -418,11 +420,7 @@ fn watch(dirs: Vec<PathBuf>) -> impl futures::Stream<Item = Message> {
                 _ => break,
             };
         }
-        let changed = dirs
-            .iter()
-            .filter(|d| found.iter().any(|p| p == *d || p.parent() == Some(d.as_path())))
-            .cloned()
-            .collect();
+        let changed = dirs.iter().filter(|d| found.iter().any(|p| p == *d || p.parent() == Some(d.as_path()))).cloned().collect();
         Some((Message::Changed(changed), (rx, watcher, dirs)))
     })
 }
@@ -437,10 +435,7 @@ impl App {
     }
 
     fn find_tab(&mut self, id: u64, generation: u64) -> Option<&mut Tab> {
-        self.panes
-            .iter_mut()
-            .flat_map(|p| &mut p.tabs)
-            .find(|t| t.id == id && t.generation == generation)
+        self.panes.iter_mut().flat_map(|p| &mut p.tabs).find(|t| t.id == id && t.generation == generation)
     }
 
     fn id(&mut self) -> u64 {
@@ -460,11 +455,7 @@ impl App {
     /// The trash items behind selected files in the trash.
     fn chosen_trash(&self) -> Vec<TrashItem> {
         let t = self.tab();
-        t.trash
-            .iter()
-            .filter(|i| trashbin::stored_path(i).is_some_and(|p| t.selected.contains(&p)))
-            .cloned()
-            .collect()
+        t.trash.iter().filter(|i| trashbin::stored_path(i).is_some_and(|p| t.selected.contains(&p))).cloned().collect()
     }
 
     pub fn say(&mut self, text: impl Into<String>) -> Task {
@@ -547,7 +538,11 @@ impl App {
         let Some((l, scroll)) = from.pop() else { return Task::none() };
         let here = (tab.location.clone(), tab.scroll);
         let came_from = tab.location.dir().map(Path::to_path_buf);
-        if back { tab.forward.push(here) } else { tab.back.push(here) }
+        if back {
+            tab.forward.push(here)
+        } else {
+            tab.back.push(here)
+        }
         let t = self.enter(l);
         let tab = self.tab_mut();
         tab.scroll = scroll;
@@ -576,17 +571,14 @@ impl App {
                         move || {
                             let count = !drives::is_slow(&d);
                             hylla_core::entry::read_dir(&d, count)
-                                .map(|entries| Listing { entries, ..Listing::default() })
+                                .map(|entries| Listing { entries, own: Entry::read(&d).ok(), ..Listing::default() })
                                 .map_err(|e| ops::explain(&e))
                         },
                         done,
                     )
                 };
                 let state = if use_git {
-                    blocking(
-                        move || (if drives::is_slow(&d) { None } else { git::status(&d) }, d),
-                        move |(g, d)| Message::Git(id, d, g),
-                    )
+                    blocking(move || (if drives::is_slow(&d) { None } else { git::status(&d) }, d), move |(g, d)| Message::Git(id, d, g))
                 } else {
                     Task::none()
                 };
@@ -615,13 +607,11 @@ impl App {
                         .filter_map(|i| {
                             let mut e = Entry::read(&trashbin::stored_path(i)?).ok()?;
                             e.name = i.name.to_string_lossy().into_owned();
-                            e.modified = u64::try_from(i.time_deleted)
-                                .ok()
-                                .map(|s| SystemTime::UNIX_EPOCH + Duration::from_secs(s));
+                            e.modified = u64::try_from(i.time_deleted).ok().map(|s| SystemTime::UNIX_EPOCH + Duration::from_secs(s));
                             Some(e)
                         })
                         .collect();
-                    Ok(Listing { entries, trash })
+                    Ok(Listing { entries, trash, own: None })
                 },
                 done,
             ),
@@ -690,8 +680,12 @@ impl App {
                     };
                     out.push(Drive { name, path: Some(m.path), space, network: m.network, volume });
                 }
-                for v in volumes.iter().filter(|v| v.mounted.is_none()) {
-                    out.push(Drive { name: v.label.clone(), path: None, space: None, network: false, volume: Some(v.clone()) });
+                for v in &volumes {
+                    // Those that UDisks knows but that are not in the list of mounts
+                    if !out.iter().any(|d| d.volume.as_ref() == Some(v)) {
+                        let space = v.mounted.as_deref().and_then(drives::space);
+                        out.push(Drive { name: v.label.clone(), path: v.mounted.clone(), space, network: false, volume: Some(v.clone()) });
+                    }
                 }
                 (out, trashbin::count())
             },
@@ -755,10 +749,7 @@ impl App {
         if sources.is_empty() {
             return Task::none();
         }
-        blocking(
-            move || (ops::conflicts(&sources, &dest), sources, dest),
-            move |(c, s, d)| Message::Conflicts(s, d, moving, c),
-        )
+        blocking(move || (ops::conflicts(&sources, &dest), sources, dest), move |(c, s, d)| Message::Conflicts(s, d, moving, c))
     }
 
     pub fn transfer_now(&mut self, sources: Vec<PathBuf>, dest: PathBuf, moving: bool, policy: OnConflict) -> Task {
@@ -956,10 +947,7 @@ impl App {
                 tasks.push(blocking(move || (pictures::make(&w), w), |(p, w)| Message::Picture(w, p)));
             }
             for (dir, modified) in folders {
-                tasks.push(blocking(
-                    move || (pictures::make_folder(&dir), dir),
-                    move |(p, dir)| Message::FolderPicture(dir, modified, p),
-                ));
+                tasks.push(blocking(move || (pictures::make_folder(&dir), dir), move |(p, dir)| Message::FolderPicture(dir, modified, p)));
             }
         }
         for p in &mut self.panes {
@@ -1029,8 +1017,7 @@ impl App {
                     let (p, stop) = (entry.path.clone(), stop.clone());
                     tasks.push(blocking(move || (preview::folder_size(&p, &stop), p), |(w, p)| Message::Weighed(p, w)));
                 }
-                self.shown =
-                    Some(Shown { entry, preview: None, picture, large: None, asked_large: false, weight: None, stop });
+                self.shown = Some(Shown { entry, preview: None, picture, large: None, asked_large: false, weight: None, stop });
             }
         }
         if quick
@@ -1042,9 +1029,8 @@ impl App {
                 let p = s.entry.path.clone();
                 tasks.push(blocking(
                     move || {
-                        let i = thumbs::decode(&p).map(|i| {
-                            if i.width().max(i.height()) > 2400 { i.thumbnail(2400, 2400) } else { i }.into_rgba8()
-                        });
+                        let i = thumbs::decode(&p)
+                            .map(|i| if i.width().max(i.height()) > 2400 { i.thumbnail(2400, 2400) } else { i }.into_rgba8());
                         (p, i.map(Pixels::new))
                     },
                     |(p, i)| Message::Large(p, i),
@@ -1064,7 +1050,7 @@ impl App {
                 self.close_menu();
                 return self.run(c);
             }
-            Message::Key(k, m, captured) => return self.key(&k, m, captured),
+            Message::Key(k, m, captured, text) => return self.key(&k, m, captured, text),
             Message::Go(l) => {
                 self.overlay = None;
                 return self.go(l);
@@ -1425,6 +1411,7 @@ impl App {
                 tab.error = None;
                 tab.all = l.entries;
                 tab.trash = l.trash;
+                tab.own = l.own;
             }
             Err(e) => {
                 tab.all.clear();
@@ -1759,8 +1746,9 @@ impl App {
 
     // ── The keyboard ────────────────────────────────────────────────────
 
-    fn key(&mut self, key: &Key, m: Modifiers, captured: bool) -> Task {
+    fn key(&mut self, key: &Key, m: Modifiers, captured: bool, text: Option<String>) -> Task {
         self.mods = m;
+        let text = text.filter(|_| !captured && !m.control() && !m.alt() && !m.logo());
         let named = match key {
             Key::Named(n) => Some(*n),
             _ => None,
@@ -1773,7 +1761,14 @@ impl App {
                     return Task::none();
                 }
             }
-            Some(Overlay::Palette(_)) => return self.palette_key(named),
+            Some(Overlay::Palette(p)) => {
+                // Written before the field had got the focus
+                if let Some(c) = text {
+                    let query = if p.untouched { c } else { format!("{}{c}", p.query) };
+                    return self.palette_write(query);
+                }
+                return self.palette_key(named);
+            }
             Some(Overlay::Dialog(_)) => {
                 return match named {
                     Some(Named::Escape) => {
@@ -1841,17 +1836,14 @@ impl App {
                 return self.show_cursor(self.focus);
             }
         }
+        if text.as_deref() == Some("/") {
+            return self.run(Cmd::Filter);
+        }
         if let Some(c) = cmd::for_key(key, m, self.panes.len() > 1) {
             return self.run(c);
         }
         // Just typing finds things
-        if let Key::Character(c) = key
-            && !m.control()
-            && !m.alt()
-            && !m.logo()
-            && c.chars().all(|c| !c.is_control())
-        {
-            let c = if m.shift() { c.to_uppercase() } else { c.to_string() };
+        if let Some(c) = text {
             return self.start_find(&c, FindMode::Filter);
         }
         Task::none()
@@ -2047,8 +2039,7 @@ impl App {
                                 tr(&format!("Packar upp {name}"), &format!("Extracting {name}")),
                                 tr(&format!("Packade upp {name}"), &format!("Extracted {name}")),
                                 move |p| {
-                                    archive::extract(&f, &dir, p)
-                                        .unwrap_or_else(|e| Outcome { errors: vec![e], ..Outcome::default() })
+                                    archive::extract(&f, &dir, p).unwrap_or_else(|e| Outcome { errors: vec![e], ..Outcome::default() })
                                 },
                             )
                         })
@@ -2092,7 +2083,11 @@ impl App {
                 if let Some(p) = at {
                     let b = &mut self.config.bookmarks;
                     let had = b.contains(&p);
-                    if had { b.retain(|x| *x != p) } else { b.push(p.clone()) }
+                    if had {
+                        b.retain(|x| *x != p)
+                    } else {
+                        b.push(p.clone())
+                    }
                     self.config.save();
                     let name = Location::Dir(p).title();
                     return self.say(if had {
@@ -2184,6 +2179,9 @@ impl App {
                 self.set_sort(s);
             }
             Cmd::Hidden => return self.handle(Message::Settings(Setting::Hidden(!self.config.show_hidden))),
+            Cmd::Sidebar if self.content.get().width < crate::view::NARROW => {
+                self.overlay = if matches!(self.overlay, Some(Overlay::Sidebar)) { None } else { Some(Overlay::Sidebar) };
+            }
             Cmd::Sidebar => {
                 self.config.show_sidebar = !self.config.show_sidebar;
                 self.config.save();

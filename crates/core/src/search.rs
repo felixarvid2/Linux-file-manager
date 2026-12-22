@@ -87,10 +87,7 @@ fn grep(path: &PathBuf, query: &str) -> Option<(usize, String)> {
     }
     let needle = query.to_lowercase();
     let text = String::from_utf8_lossy(&data);
-    text.lines()
-        .enumerate()
-        .find(|(_, l)| l.to_lowercase().contains(&needle))
-        .map(|(i, l)| (i + 1, l.trim().chars().take(200).collect()))
+    text.lines().enumerate().find(|(_, l)| l.to_lowercase().contains(&needle)).map(|(i, l)| (i + 1, l.trim().chars().take(200).collect()))
 }
 
 #[cfg(test)]

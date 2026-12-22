@@ -74,8 +74,7 @@ pub fn treemap(sizes: &[u64], area: Rect) -> Vec<Rect> {
     }
     let scale = f64::from(area.w) * f64::from(area.h) / total;
     let areas: Vec<f64> = sizes.iter().map(|s| *s as f64 * scale).collect();
-    let (mut x, mut y, mut w, mut h) =
-        (f64::from(area.x), f64::from(area.y), f64::from(area.w), f64::from(area.h));
+    let (mut x, mut y, mut w, mut h) = (f64::from(area.x), f64::from(area.y), f64::from(area.w), f64::from(area.h));
     let worst = |row: &[f64], side: f64| {
         let sum: f64 = row.iter().sum();
         let (max, min) = row.iter().fold((0f64, f64::MAX), |(a, b), v| (a.max(*v), b.min(*v)));
@@ -93,8 +92,7 @@ pub fn treemap(sizes: &[u64], area: Rect) -> Vec<Rect> {
         let mut along = 0.0;
         for a in row {
             let len = if thick > 0.0 { a / thick } else { 0.0 };
-            let (rx, ry, rw, rh) =
-                if w >= h { (x, y + along, thick, len) } else { (x + along, y, len, thick) };
+            let (rx, ry, rw, rh) = if w >= h { (x, y + along, thick, len) } else { (x + along, y, len, thick) };
             out.push(Rect { x: rx as f32, y: ry as f32, w: rw as f32, h: rh as f32 });
             along += len;
         }
