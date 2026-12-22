@@ -95,6 +95,9 @@ impl Pictures {
 
     /// From 0 when it was just made, to 1.
     pub fn strength(&self, path: &Path) -> f32 {
+        if crate::app::still() {
+            return 1.0;
+        }
         self.kept.get(path).map_or(1.0, |k| (k.since.elapsed().as_secs_f32() / FADE.as_secs_f32()).min(1.0))
     }
 

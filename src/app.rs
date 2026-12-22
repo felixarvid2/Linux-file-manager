@@ -231,6 +231,10 @@ pub struct App {
     /// When what lies on top, and what is said, came up.
     pub opened: Instant,
     pub told: Instant,
+    /// Something was on its way at the last update. Asked again only then, so
+    /// that what is drawn last is always where it ends.
+    moving: bool,
+    pace: Pace,
     pub dragging: bool,
     pub over_place: Option<Location>,
     /// Cut and not pasted yet; drawn faded.
@@ -245,8 +249,40 @@ pub struct App {
 /// How long what comes up is on its way.
 const MOVE: Duration = Duration::from_millis(170);
 
+/// Whether this computer draws fast enough for things to move. Without a
+/// graphics card a frame can take a quarter of a second, and movement would
+/// only be in the way.
+#[derive(Debug, Default)]
+struct Pace {
+    last: Option<Instant>,
+    slow: u8,
+}
+
+impl Pace {
+    /// `gap`: from the last frame to this one. True when it is time to stop.
+    fn frame(&mut self, gap: Duration) -> bool {
+        if gap > Duration::from_millis(90) {
+            self.slow += 1;
+        } else if gap > Duration::from_millis(6) {
+            // Those closer to each other were only waiting in line
+            self.slow = self.slow.saturating_sub(1);
+        }
+        self.slow >= 3
+    }
+}
+
+static STILL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Everything is to be drawn where it ends.
+pub fn still() -> bool {
+    STILL.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// From 0 to 1, quickly at first.
 pub fn arrived(since: Instant) -> f32 {
+    if still() {
+        return 1.0;
+    }
     let t = (since.elapsed().as_secs_f32() / MOVE.as_secs_f32()).min(1.0);
     1.0 - (1.0 - t).powi(3)
 }
@@ -321,6 +357,8 @@ impl Application for App {
             standard: vec![],
             opened: Instant::now(),
             told: Instant::now(),
+            moving: true,
+            pace: Pace::default(),
             apps: Arc::default(),
             defaults: apps::Defaults::default(),
             actions: vec![],
@@ -387,16 +425,25 @@ impl Application for App {
         if !self.jobs.is_empty() || self.panes.iter().any(|p| p.tab().map && p.tab().usage.is_none()) {
             all.push(cosmic::iced::time::every(Duration::from_millis(100)).map(|_| Message::Tick));
         }
-        let coming = self.panes.iter().any(|p| p.tab().came.is_some_and(|t| t.elapsed() < MOVE));
-        if coming || self.pictures.fading() || self.opened.elapsed() < MOVE || self.told.elapsed() < MOVE {
+        if self.moving {
+            // In step with the screen; and by the clock, should the screen miss
             all.push(window::frames().map(|_| Message::Frame));
+            all.push(cosmic::iced::time::every(Duration::from_millis(40)).map(|_| Message::Frame));
         }
         Subscription::batch(all)
     }
 
     fn update(&mut self, m: Message) -> Task {
         if matches!(m, Message::Frame) {
-            return Task::none(); // drawn again, one step further on
+            // Drawn again, one step further on
+            let now = Instant::now();
+            if let Some(last) = self.pace.last.replace(now)
+                && self.pace.frame(now - last)
+            {
+                STILL.store(true, std::sync::atomic::Ordering::Relaxed);
+            }
+            self.set_moving();
+            return Task::none();
         }
         let kind = |a: &Self| (a.overlay.as_ref().map(std::mem::discriminant), a.toast.as_ref().map(|t| t.id));
         let before = kind(self);
@@ -408,7 +455,9 @@ impl Application for App {
         if after.1.is_some() && after.1 != before.1 {
             self.told = Instant::now();
         }
-        Task::batch([task, self.settle()])
+        let task = Task::batch([task, self.settle()]);
+        self.set_moving();
+        task
     }
 
     fn view(&self) -> Element<'_, Message> {
@@ -692,6 +741,16 @@ impl App {
             }
         }
         Task::batch(hit.into_iter().map(|i| self.load(i)).collect::<Vec<_>>())
+    }
+
+    fn set_moving(&mut self) {
+        let new = |t: Instant| t.elapsed() < MOVE;
+        let came = self.panes.iter().any(|p| p.tab().came.is_some_and(new));
+        let moving = !still() && (came || self.pictures.fading() || new(self.opened) || new(self.told));
+        if moving && !self.moving {
+            self.pace.last = Some(Instant::now());
+        }
+        self.moving = moving;
     }
 
     fn read_recent(&self) -> Task {
@@ -2295,5 +2354,21 @@ impl App {
             _ => {}
         }
         Task::none()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn slow_drawing_ends_the_movement() {
+        let ms = Duration::from_millis;
+        let mut p = Pace::default();
+        // One slow frame, when a window opens, is nothing
+        assert!(!p.frame(ms(400)));
+        assert!((0..100).all(|_| !p.frame(ms(16))));
+        assert!(!p.frame(ms(200)) && !p.frame(ms(1)) && !p.frame(ms(250)));
+        assert!(p.frame(ms(200)));
     }
 }
