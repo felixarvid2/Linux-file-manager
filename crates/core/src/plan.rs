@@ -104,7 +104,19 @@ fn target(root: &Path, text: &str) -> Result<PathBuf, String> {
         }
         p.push(&*n);
     }
-    if p == base { bad(tr("är inget namn", "is not a name")) } else { Ok(p) }
+    if p == base {
+        return bad(tr("är inget namn", "is not a name"));
+    }
+    if leads_to_hidden(&base, &p) { bad(tr("är dold", "is hidden")) } else { Ok(p) }
+}
+
+/// A link on the way may lead to something hidden, such as ~/.ssh, though its
+/// own name does not say so. `base` may itself be hidden: it is what is shown.
+fn leads_to_hidden(base: &Path, p: &Path) -> bool {
+    let Some(real) = p.ancestors().find_map(|a| a.canonicalize().ok()) else { return true };
+    let within = |top: &Path| real.strip_prefix(top.canonicalize().ok()?).ok().map(Path::to_path_buf);
+    let rest = within(base).or_else(|| within(&config::home())).unwrap_or_else(|| real.clone());
+    rest.components().any(|c| c.as_os_str().to_string_lossy().starts_with('.'))
 }
 
 /// The new name keeps the ending that tells what kind of file it is.
@@ -379,6 +391,15 @@ mod tests {
         for bad in ["../a", ".bashrc", "/etc/x.pdf", "a/../../x.pdf", "", "a\\u0000b"] {
             let p = read(&format!(r#"{{"rename": "c.pdf", "to": "{bad}"}}"#));
             assert!(p.is_empty() && p.left_out.len() == 1, "{bad}: {p:?}");
+        }
+        // Nor by way of a link
+        fs::create_dir_all(at(".gömd/i")).unwrap();
+        for (link, to) in [("Länk", ".gömd"), ("Djup", ".gömd/i"), ("Bra", "Arkiv")] {
+            std::os::unix::fs::symlink(at(to), at(link)).unwrap();
+        }
+        for (to, ok) in [("Länk", false), ("Länk/Ny", false), ("Djup", false), ("Bra", true), ("Bra/Ny", true)] {
+            let p = read(&format!(r#"{{"move": ["a.jpg"], "to": "{to}"}}"#));
+            assert_eq!((p.steps.len(), p.left_out.len()), if ok { (1, 0) } else { (0, 1) }, "{to}: {p:?}");
         }
         // The ending is kept, and a name alone stays in the folder
         let to = |s: &str| match &read(&format!(r#"{{"rename": "c.pdf", "to": "{s}"}}"#)).steps[0].0 {
