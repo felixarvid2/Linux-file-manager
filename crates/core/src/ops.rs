@@ -188,6 +188,10 @@ impl<'a> Worker<'a> {
     }
 
     fn put_in_trash(&mut self, p: &Path) -> Result<(), String> {
+        #[cfg(test)]
+        if tests::NO_TRASH.get() {
+            return Err("no trash".into());
+        }
         self.watch.get_or_insert_with(trashbin::Watch::start);
         trashbin::put(p)?;
         self.replaced.push(p.to_path_buf());
@@ -325,13 +329,15 @@ impl<'a> Worker<'a> {
             let _ = fs::remove_dir(src);
             return Ok(());
         }
-        if exists(to) && self.policy == OnConflict::Replace && self.put_in_trash(to).is_err() {
-            if src.symlink_metadata()?.is_dir() {
-                return Err(io::ErrorKind::AlreadyExists.into());
-            }
-            fs::remove_file(to)?;
+        let is_dir = src.symlink_metadata()?.is_dir();
+        // No trash on this file system: the old file is replaced, as was
+        // asked, but not before the new one is ready to take its place
+        let over = exists(to) && self.policy == OnConflict::Replace && self.put_in_trash(to).is_err();
+        if over && is_dir {
+            return Err(io::ErrorKind::AlreadyExists.into());
         }
-        match rename_noreplace(src, to) {
+        let renamed = if over { fs::rename(src, to) } else { rename_noreplace(src, to) };
+        match renamed {
             Ok(()) => {
                 self.progress.done.fetch_add(tree_size(to), Relaxed);
             }
@@ -341,7 +347,9 @@ impl<'a> Worker<'a> {
                 self.copy(src, to, false, true, &mut sources);
                 let made_it = self.created.len() > made;
                 self.created.truncate(made); // it counts as moved, not created
-                if self.errors.len() > before || self.progress.cancelled.load(Relaxed) {
+                // A single file is there in full or not at all
+                let whole = !is_dir && made_it;
+                if self.errors.len() > before || (self.progress.cancelled.load(Relaxed) && !whole) {
                     // Keep the original; take away the incomplete copy, but
                     // only if it is ours
                     if made_it {
@@ -349,6 +357,15 @@ impl<'a> Worker<'a> {
                     }
                     self.progress.check()?;
                     return Ok(());
+                }
+                // A USB drive can be pulled out, or turn out to be full or
+                // broken, long after the last write: the original goes only
+                // when the copy is really on the disk
+                if let Err(e) = File::open(to.parent().unwrap_or(to)).and_then(|d| Ok(rustix::fs::syncfs(&d)?))
+                    && e.kind() != io::ErrorKind::PermissionDenied
+                {
+                    self.created.push(to.to_path_buf());
+                    return Err(e);
                 }
                 // Contents come before their folder in `sources`
                 for s in sources {
@@ -709,6 +726,11 @@ mod tests {
     use super::*;
     use std::sync::MutexGuard;
 
+    thread_local! {
+        /// As on a file system without a trash.
+        pub(super) static NO_TRASH: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    }
+
     /// The trash of these tests is in a temporary directory: XDG_DATA_HOME
     /// is one per process, so the tests that use it take turns.
     fn trash_home() -> MutexGuard<'static, ()> {
@@ -904,6 +926,48 @@ mod tests {
         move_files(&[a.join("mapp")], other.path(), OnConflict::Skip, &p);
         assert_eq!(tree(&a), before);
         assert!(tree(other.path()).is_empty());
+    }
+
+    /// Some network disks have no trash: what is replaced there is gone, but
+    /// not until the new file is in place.
+    #[test]
+    fn replacing_without_a_trash() {
+        let (d, a, b) = setup();
+        let mut places = vec![b.clone()];
+        let other = tempfile::tempdir_in("/dev/shm").ok();
+        places.extend(other.as_ref().map(|o| o.path().to_path_buf()));
+        NO_TRASH.set(true);
+        for dest in places {
+            let (one, big) = (d.path().join("one.txt"), d.path().join("big.txt"));
+            fs::write(&one, "new").unwrap();
+            fs::write(&big, "new").unwrap();
+            fs::write(dest.join("one.txt"), "old").unwrap();
+            fs::write(dest.join("big.txt"), "old").unwrap();
+            let out = move_files(std::slice::from_ref(&one), &dest, OnConflict::Replace, &Progress::default());
+            assert!(out.errors.is_empty(), "{:?}", out.errors);
+            assert!(!one.exists());
+            assert_eq!(fs::read_to_string(dest.join("one.txt")).unwrap(), "new");
+
+            // Stopped before it began: both are still there
+            let stopped = Progress::default();
+            stopped.cancelled.store(true, Relaxed);
+            move_files(std::slice::from_ref(&big), &dest, OnConflict::Replace, &stopped);
+            assert_eq!(fs::read_to_string(&big).unwrap(), "new");
+            assert_eq!(fs::read_to_string(dest.join("big.txt")).unwrap(), "old");
+
+            // A folder does not replace a file there is no way back to
+            let folder = d.path().join("clash");
+            fs::create_dir(&folder).unwrap();
+            fs::write(dest.join("clash"), "old").unwrap();
+            let out = move_files(std::slice::from_ref(&folder), &dest, OnConflict::Replace, &Progress::default());
+            assert_eq!(out.errors.len(), 1);
+            assert!(folder.is_dir());
+            assert_eq!(fs::read_to_string(dest.join("clash")).unwrap(), "old");
+            fs::remove_dir(&folder).unwrap();
+            assert!(!fs::read_dir(&dest).unwrap().flatten().any(|e| e.file_name().to_string_lossy().ends_with(".part")));
+        }
+        NO_TRASH.set(false);
+        drop(a);
     }
 
     #[test]
