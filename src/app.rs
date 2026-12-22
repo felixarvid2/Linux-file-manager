@@ -14,7 +14,7 @@ use cosmic::iced::keyboard::{self, Key, Modifiers};
 use cosmic::iced::widget::operation;
 use cosmic::iced::widget::scrollable::AbsoluteOffset;
 use cosmic::iced::{Point, Rectangle, Subscription, event, window};
-use cosmic::widget::{Id, Toast, ToastId, Toasts, text_input};
+use cosmic::widget::{Id, text_input};
 use cosmic::{Application, ApplicationExt, Element};
 use futures::StreamExt;
 use hylla_core::config::{self, Config, FolderView, View};
@@ -94,8 +94,8 @@ pub enum Message {
     FindClose,
     Icons(u16),
     IconsDone,
-    Toast(ToastId),
-    UndoToast(ToastId),
+    HideToast(u64),
+    UndoToast,
     JobDone(u64, Outcome),
     Cancel(u64),
     Tick,
@@ -141,6 +141,14 @@ pub struct Drive {
     pub space: Option<Space>,
     pub network: bool,
     pub volume: Option<Volume>,
+}
+
+/// What just happened, in a few words at the bottom of the window.
+#[derive(Debug, Clone)]
+pub struct Toast {
+    pub id: u64,
+    pub text: String,
+    pub undo: bool,
 }
 
 /// What is going on, with its progress.
@@ -195,7 +203,7 @@ pub struct App {
     pub jobs: Vec<Job>,
     undo: Vec<(String, Change)>,
     redo: Vec<(String, Change)>,
-    pub toasts: Toasts<Message>,
+    pub toast: Option<Toast>,
     pub places: Vec<Place>,
     pub drives: Vec<Drive>,
     volumes: Vec<Volume>,
@@ -282,7 +290,7 @@ impl Application for App {
             jobs: vec![],
             undo: vec![],
             redo: vec![],
-            toasts: Toasts::new(Message::Toast),
+            toast: None,
             places: places::standard(),
             drives: vec![],
             volumes: vec![],
@@ -460,7 +468,16 @@ impl App {
     }
 
     pub fn say(&mut self, text: impl Into<String>) -> Task {
-        self.toasts.push(Toast::new(text)).map(cosmic::Action::App)
+        self.toast(text.into(), false, 5)
+    }
+
+    fn toast(&mut self, text: String, undo: bool, seconds: u64) -> Task {
+        let id = self.id();
+        self.toast = Some(Toast { id, text, undo });
+        cosmic::task::future(async move {
+            tokio::time::sleep(Duration::from_secs(seconds)).await;
+            Message::HideToast(id)
+        })
     }
 
     fn say_errors(&mut self, errors: &[String]) -> Task {
@@ -469,9 +486,7 @@ impl App {
             1 => first.clone(),
             n => format!("{first} {}", tr(&format!("(och {} fel till)", n - 1), &format!("(and {} more errors)", n - 1))),
         };
-        self.toasts
-            .push(Toast::new(text).duration(cosmic::widget::toaster::Duration::Long))
-            .map(cosmic::Action::App)
+        self.toast(text, false, 12)
     }
 
     // ── Places ──────────────────────────────────────────────────────────
@@ -825,11 +840,7 @@ impl App {
             _ => job.done.clone(),
         };
         if !job.done.is_empty() && (undoable || (o.errors.is_empty() && job.way != Way::New)) {
-            let mut toast = Toast::new(text);
-            if undoable {
-                toast = toast.action(tr("Ångra", "Undo").into(), Message::UndoToast);
-            }
-            tasks.push(self.toasts.push(toast).map(cosmic::Action::App));
+            tasks.push(self.toast(text, undoable && job.way != Way::Undo, 7));
         }
         // What was on the shelf follows along when it is moved
         self.shelf.retain(|e| e.path.symlink_metadata().is_ok());
@@ -1218,9 +1229,11 @@ impl App {
             Message::FindClose => return self.close_find(),
             Message::Icons(s) => self.config.icon_size = s.clamp(*config::ICON_SIZES.start(), *config::ICON_SIZES.end()),
             Message::IconsDone => self.config.save(),
-            Message::Toast(id) => self.toasts.remove(id),
-            Message::UndoToast(id) => {
-                self.toasts.remove(id);
+            Message::HideToast(id) => {
+                self.toast.take_if(|t| t.id == id);
+            }
+            Message::UndoToast => {
+                self.toast = None;
                 return self.undo_redo(true);
             }
             Message::JobDone(id, o) => return self.job_done(id, o),
@@ -1964,7 +1977,7 @@ impl App {
             }
             Cmd::Palette => return self.open_palette(""),
             Cmd::Path => {
-                let mut p = self.dir().unwrap_or_else(config::home).to_string_lossy().into_owned();
+                let mut p = crate::palette::tilde(&self.dir().unwrap_or_else(config::home));
                 if !p.ends_with('/') {
                     p.push('/');
                 }

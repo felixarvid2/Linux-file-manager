@@ -1,7 +1,7 @@
 //! Disk usage: how much each thing in a folder takes, drawn as a treemap
 //! (as in Filelight and Baobab, but where you already are).
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
@@ -13,6 +13,8 @@ pub struct Item {
     pub path: PathBuf,
     pub name: String,
     pub kind: Kind,
+    /// What takes the most space in a folder; for files the same as `kind`.
+    pub mostly: Kind,
     pub size: u64,
 }
 
@@ -30,6 +32,7 @@ pub fn scan(dir: &Path, stop: &AtomicBool, counted: &AtomicU64) -> Vec<Item> {
             continue;
         }
         let mut size = 0;
+        let mut kinds: HashMap<Kind, u64> = HashMap::new();
         for e in walkdir::WalkDir::new(&path).same_file_system(true).into_iter().flatten() {
             if stop.load(Relaxed) {
                 return Vec::new();
@@ -39,11 +42,15 @@ pub fn scan(dir: &Path, stop: &AtomicBool, counted: &AtomicU64) -> Vec<Item> {
                 continue;
             }
             size += m.blocks() * 512;
+            if !m.is_dir() && meta.is_dir() {
+                *kinds.entry(kind::of_file(&e.file_name().to_string_lossy(), false)).or_default() += m.blocks() * 512;
+            }
             counted.fetch_add(1, Relaxed);
         }
         let name = item.file_name().to_string_lossy().into_owned();
         let kind = if meta.is_dir() { Kind::Folder } else { kind::of_file(&name, false) };
-        out.push(Item { path, name, kind, size });
+        let mostly = kinds.into_iter().max_by_key(|(k, n)| (*n, *k as u8)).map_or(kind, |(k, _)| k);
+        out.push(Item { path, name, kind, mostly, size });
     }
     out.sort_by(|a, b| b.size.cmp(&a.size).then_with(|| a.name.cmp(&b.name)));
     out
@@ -123,6 +130,18 @@ mod tests {
             }
         }
         assert!(treemap(&[], area).is_empty() && treemap(&[0, 0], area).is_empty());
+    }
+
+    #[test]
+    fn folders_say_what_they_hold() {
+        let d = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(d.path().join("m/djupt")).unwrap();
+        std::fs::create_dir(d.path().join("tom")).unwrap();
+        std::fs::write(d.path().join("m/a.txt"), vec![1u8; 9_000]).unwrap();
+        std::fs::write(d.path().join("m/djupt/b.mp3"), vec![1u8; 90_000]).unwrap();
+        let v = scan(d.path(), &AtomicBool::new(false), &AtomicU64::new(0));
+        assert_eq!((v[0].kind, v[0].mostly), (Kind::Folder, Kind::Audio));
+        assert_eq!(v[1].mostly, Kind::Folder);
     }
 
     #[test]

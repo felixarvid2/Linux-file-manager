@@ -77,7 +77,7 @@ impl Cmd {
     /// Swedish, English, icon, keys.
     fn info(self) -> (&'static str, &'static str, &'static str, &'static str) {
         match self {
-            Cmd::Open => ("Öppna", "Open", "document-open-symbolic", "Enter"),
+            Cmd::Open => ("Öppna", "Open", "window-pop-out-symbolic", "Enter"),
             Cmd::OpenTab => ("Öppna i ny flik", "Open in new tab", "window-new-symbolic", "Ctrl+Enter"),
             Cmd::OpenOther => ("Öppna i andra panelen", "Open in other pane", "window-swap-symbolic", ""),
             Cmd::OpenWith => ("Annat program…", "Other program…", "preferences-default-applications-symbolic", ""),

@@ -280,9 +280,8 @@ fn item<'a>(look: Look, i: &'a Item) -> (Element<'a, Message>, f32) {
             r = r.push(tinted("object-select-symbolic", 14, look.accent_text));
         }
         let ink = if danger { look.danger } else { look.text };
-        let b = button::custom(r)
+        let b = button::custom(container(r).height(ROW).align_y(Vertical::Center))
             .width(Length::Fill)
-            .height(ROW)
             .padding([0, 10])
             .class(look.colored(Color::TRANSPARENT, look.hover, look.press, ink, look.s))
             .on_press(m);

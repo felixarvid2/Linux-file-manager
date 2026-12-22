@@ -11,7 +11,7 @@ use cosmic::iced::alignment::Vertical;
 use cosmic::iced::keyboard::key::Named;
 use cosmic::iced::{Color, Length};
 use cosmic::widget::{Id, button, column, container, row, text_input};
-use hylla_core::entry::Entry;
+use hylla_core::entry::{Entry, natural_cmp};
 use hylla_core::{config, fuzzy, search, tr};
 
 use crate::app::{App, Message, Overlay, Task, blocking};
@@ -97,7 +97,8 @@ impl App {
             stop: Arc::default(),
         }));
         let t = self.palette_update(PaletteMessage::Input(query.into()));
-        Task::batch([t, text_input::focus(input_id()), text_input::move_cursor_to_end(input_id())])
+        // The path is there to be added to or, by just writing, replaced
+        Task::batch([t, text_input::focus(input_id()), text_input::select_all(input_id())])
     }
 
     fn choices(&self, query: &str) -> Vec<Choice> {
@@ -215,7 +216,8 @@ impl App {
                 }
             }
             PaletteMessage::Search(turn) => {
-                let root = self.dir().unwrap_or_else(config::home);
+                // Where you are first, then everything of yours
+                let (here, home) = (self.dir(), config::home());
                 let Some(Overlay::Palette(p)) = &mut self.overlay else { return Task::none() };
                 if p.turn != turn {
                     return Task::none();
@@ -223,21 +225,31 @@ impl App {
                 let (stop, query) = (p.stop.clone(), p.query.clone());
                 return blocking(
                     move || {
-                        let mut v = vec![];
-                        search::run(&root, &query, false, false, &stop, |h| {
-                            if h.entry.path.parent() != Some(&*root) {
-                                v.push(h.entry);
-                            }
-                            if v.len() >= 30 {
-                                stop.store(true, Relaxed);
-                            }
-                        });
+                        let mut v: Vec<Entry> = vec![];
+                        let enough = |v: &Vec<Entry>| v.len() >= 30;
+                        for root in here.iter().chain((here.as_ref() != Some(&home)).then_some(&home)) {
+                            let full = v.len();
+                            search::run(root, &query, false, false, &stop, |h| {
+                                let old = v[..full].iter().any(|e| e.path == h.entry.path);
+                                if !old && h.entry.path.parent() != here.as_deref() {
+                                    v.push(h.entry);
+                                }
+                                if enough(&v) {
+                                    stop.store(true, Relaxed);
+                                }
+                            });
+                        }
                         v
                     },
                     move |v| Message::Palette(PaletteMessage::Found(turn, v)),
                 );
             }
-            PaletteMessage::Found(turn, found) => {
+            PaletteMessage::Found(turn, mut found) => {
+                // Near before far, and then by name
+                found.sort_by(|a, b| {
+                    let depth = |e: &Entry| e.path.components().count();
+                    depth(a).cmp(&depth(b)).then_with(|| natural_cmp(&a.name, &b.name))
+                });
                 if let Some(Overlay::Palette(p)) = &mut self.overlay
                     && p.turn == turn
                 {
@@ -323,9 +335,8 @@ impl App {
                 r = r.push(small(it.keys).class(cosmic::theme::Text::Color(look.faint)).width(Length::Shrink));
             }
             list = list.push(
-                button::custom(r)
+                button::custom(container(r).height(42.0).align_y(Vertical::Center))
                     .width(Length::Fill)
-                    .height(42.0)
                     .padding([0, 12])
                     .class(look.flat(on, look.m))
                     .on_press(Message::Palette(PaletteMessage::Pick(i))),

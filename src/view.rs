@@ -1,6 +1,7 @@
 //! What the window looks like: header, sidebar, the files, and what lies on
 //! top of them.
 
+use std::collections::HashMap;
 use std::path::Path;
 
 use cosmic::Element;
@@ -45,6 +46,20 @@ pub fn tinted<'a, M: 'a>(name: &'static str, size: u16, color: Color) -> Element
     art::icon(name, size).class(class).into()
 }
 
+/// The accent colours of light themes are dark, to be read on white. As the
+/// colour of a whole folder the same hue is brought up in light.
+fn lively(c: Color) -> Color {
+    let (max, min) = (c.r.max(c.g).max(c.b), c.r.min(c.g).min(c.b));
+    let (light, spread) = ((max + min) / 2.0, max - min);
+    if light >= 0.42 || spread < 0.05 {
+        return c;
+    }
+    // Each part keeps its place between the least and the most
+    let (low, high) = (0.24, 0.78);
+    let part = |v: f32| low + (v - min) / spread * (high - low);
+    Color::from_rgb(part(c.r), part(c.g), part(c.b))
+}
+
 pub fn dot<'a, M: 'a>(color: Color, size: f32) -> Element<'a, M> {
     container(gap(size, size)).class(Look::now().plate(color, size / 2.0)).into()
 }
@@ -86,7 +101,7 @@ fn drag_icon(kind: Kind, p: Option<Pixels>, name: &str, n: usize, color: Rgb) ->
 
 impl App {
     pub fn folder_color(&self) -> Rgb {
-        let c = Look::now().accent;
+        let c = lively(Look::now().accent);
         [c.r, c.g, c.b].map(|v| (v * 255.0).round() as u8)
     }
 
@@ -167,13 +182,15 @@ impl App {
         }
         if width >= NARROW {
             v.push(b(Cmd::Split, self.panes.len() > 1));
-            v.push(b(Cmd::Preview, self.config.show_preview));
+            if tab.location != Location::Home {
+                v.push(b(Cmd::Preview, self.config.show_preview));
+            }
         }
         v.push(icon_button(
             look,
             "open-menu-symbolic",
             tr("Meny", "Menu").into(),
-            matches!(self.overlay, Some(Overlay::Menu(_))),
+            matches!(&self.overlay, Some(Overlay::Menu(m)) if m.at.y < 60.0),
             Some(Message::HeaderMenu),
         ));
         v
@@ -216,7 +233,7 @@ impl App {
         let width = self.content.get().width;
         let others = match (width >= NARROW, l == &Location::Home) {
             (true, false) => 580.0,
-            (true, true) => 440.0,
+            (true, true) => 404.0,
             (false, home) => if home || width < NARROW - 120.0 { 370.0 } else { 520.0 },
         };
         let room = (width - others).clamp(110.0, 720.0);
@@ -254,11 +271,11 @@ impl App {
         }
         let rest = button::custom(container(tinted("edit-symbolic", 14, look.faint)).align_right(Length::Fill))
             .padding([7, 9])
-            .width(Length::Fixed((room - used.min(room)).max(34.0)))
+            .width(Length::Fill)
             .class(look.colored(Color::TRANSPARENT, Color::TRANSPARENT, Color::TRANSPARENT, look.text, look.s))
             .on_press(Message::Do(Cmd::Path));
         let rest = widget::tooltip(rest, text::caption(tip(Cmd::Path)), widget::tooltip::Position::Bottom);
-        container(r.push(rest)).padding(2).class(look.plate(look.hover, look.m)).into()
+        container(r.push(rest)).width(room + 40.0).padding(2).class(look.plate(look.hover, look.m)).into()
     }
 
     // ── The window ──────────────────────────────────────────────────────
@@ -275,16 +292,35 @@ impl App {
         if self.config.show_preview && !narrow && self.tab().location != Location::Home {
             main = main.push(container(self.preview_panel()).width(PREVIEW).height(Length::Fill));
         }
-        let mut all = column::with_capacity(2).spacing(8).push(main.height(Length::Fill));
+        let mut above = vec![main.height(Length::Fill).into()];
+        if let Some(t) = &self.toast {
+            above.push(self.toast_view(t));
+        }
+        let mut all = column::with_capacity(2).spacing(8).push(stack(above).width(Length::Fill).height(Length::Fill));
         if let Some(d) = self.dock() {
             all = all.push(d);
         }
-        let under = widget::toaster(&self.toasts, container(all).padding([0, 0, 8, 0]));
-        let mut layers = vec![under];
+        let mut layers: Vec<Element<'_, Message>> = vec![container(all).padding([0, 0, 8, 0]).into()];
         if let Some(o) = &self.overlay {
             layers.push(self.over(o));
         }
         probe(stack(layers).width(Length::Fill).height(Length::Fill)).place(&self.content).resized(Message::Resized).into()
+    }
+
+    /// Just above the status line.
+    fn toast_view<'a>(&'a self, t: &'a crate::app::Toast) -> Element<'a, Message> {
+        let look = Look::now();
+        let mut r = row::with_capacity(3)
+            .push(container(text::body(&t.text)).max_width(620.0).padding([0, 8, 0, 0]))
+            .spacing(6)
+            .align_y(Vertical::Center);
+        if t.undo {
+            let undo = text::body(tr("Ångra", "Undo")).font(cosmic::font::semibold()).class(cosmic::theme::Text::Color(look.accent_text));
+            r = r.push(button::custom(undo).padding([6, 12]).class(look.flat(false, look.m)).on_press(Message::UndoToast));
+        }
+        r = r.push(icon_button(look, "window-close-symbolic", tr("Stäng", "Close").into(), false, Some(Message::HideToast(t.id))));
+        let card = container(r).padding([6, 8, 6, 18]).class(look.floating(look.l));
+        container(opaque(card)).width(Length::Fill).height(Length::Fill).align_x(Horizontal::Center).align_y(Vertical::Bottom).padding([0, 12, 46, 12]).into()
     }
 
     fn over<'a>(&'a self, o: &'a Overlay) -> Element<'a, Message> {
@@ -549,6 +585,7 @@ impl App {
         let g = tab.geometry(self.config.icon_size);
         let n = tab.shown.len();
         let seen = if tab.map { 0..n } else { g.visible(tab.scroll, size.height, n) };
+        let mostly: HashMap<_, _> = tab.usage.iter().flatten().map(|u| (u.path.as_path(), u.mostly)).collect();
         let drawn = seen
             .map(|k| {
                 let e = &tab.shown[k];
@@ -560,7 +597,7 @@ impl App {
                     cut: self.cut.contains(&e.path),
                 };
                 let e = if tab.map {
-                    self.tile(e, r, s)
+                    self.tile(e, mostly.get(e.path.as_path()).copied().unwrap_or(e.kind), r, s)
                 } else if tab.view == View::Grid {
                     self.grid_item(tab, e, r, s)
                 } else {
@@ -681,9 +718,9 @@ impl App {
     }
 
     /// A piece of the map of what takes up space.
-    fn tile<'a>(&'a self, e: &'a Entry, r: Rectangle, s: State) -> Element<'a, Message> {
+    fn tile<'a>(&'a self, e: &'a Entry, mostly: Kind, r: Rectangle, s: State) -> Element<'a, Message> {
         let look = Look::now();
-        let c = if e.kind == Kind::Folder { self.folder_color() } else { art::kind_color(e.kind) };
+        let c = if mostly == Kind::Folder { self.folder_color() } else { art::kind_color(mostly) };
         let base = rgb(c);
         let ground = if look.dark { mix(base, Color::BLACK, 0.42) } else { mix(base, Color::WHITE, 0.42) };
         let ground = if s.hovered { mix(ground, base, 0.4) } else { ground };
@@ -691,7 +728,13 @@ impl App {
         let ink = if look.dark { Color::WHITE } else { mix(base, Color::BLACK, 0.72) };
         let mut words = column::with_capacity(2);
         if r.width > 54.0 && r.height > 26.0 {
-            words = words.push(line(e.name.as_str()).class(cosmic::theme::Text::Color(ink)).font(cosmic::font::semibold()).size(if r.width > 160.0 && r.height > 90.0 { 16.0 } else { 13.0 }));
+            let large = r.width > 160.0 && r.height > 90.0;
+            let name = line(e.name.as_str()).class(cosmic::theme::Text::Color(ink)).font(cosmic::font::semibold()).size(if large { 16.0 } else { 13.0 });
+            let mut head = row::with_capacity(2).spacing(7).align_y(Vertical::Center);
+            if e.is_dir() && r.width > 90.0 {
+                head = head.push(tinted("folder-symbolic", if large { 16 } else { 13 }, ink));
+            }
+            words = words.push(head.push(name));
         }
         if r.width > 54.0 && r.height > 46.0 {
             words = words.push(small(human_size(e.size)).class(cosmic::theme::Text::Color(alpha(ink, 0.75))));
@@ -855,7 +898,23 @@ impl App {
             .spacing(14)
             .align_y(Vertical::Center);
         let width = tab.size.get().width;
+        if tab.map && width > 420.0 {
+            // What the colours mean, with what takes the most space first
+            let mut kinds: Vec<(Kind, u64)> = vec![];
+            for u in tab.usage.iter().flatten().filter(|u| u.size > 0) {
+                match kinds.iter_mut().find(|(k, _)| *k == u.mostly) {
+                    Some((_, n)) => *n += u.size,
+                    None => kinds.push((u.mostly, u.size)),
+                }
+            }
+            kinds.sort_by_key(|(_, n)| std::cmp::Reverse(*n));
+            for (k, _) in kinds.into_iter().take(((width - 300.0) / 95.0) as usize) {
+                let c = if k == Kind::Folder { self.folder_color() } else { art::kind_color(k) };
+                r = r.push(row::with_capacity(2).push(dot(rgb(c), 9.0)).push(small(k.label()).class(dim).width(Length::Shrink)).spacing(5).align_y(Vertical::Center));
+            }
+        }
         if let Some(g) = &tab.git
+            && !tab.map
             && width > 420.0
         {
             let mut s = g.branch.clone();

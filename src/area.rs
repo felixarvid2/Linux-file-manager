@@ -69,6 +69,8 @@ struct State {
     over: Option<Option<usize>>,
     /// Copy or move, as the compositor and the keys held down decided.
     action: Option<DndAction>,
+    /// Where it was let go. The data comes after the drag has left.
+    let_go: Option<usize>,
 }
 
 const DRAG_AFTER: f32 = 8.0;
@@ -318,8 +320,10 @@ impl<Message> Widget<Message, Theme, Renderer> for Area<'_, Message> {
                         shell.publish((self.on)(AreaEvent::DropHover(None)));
                     }
                     OfferEvent::SelectedAction(a) if mine => state.action = Some(*a),
+                    OfferEvent::Drop if mine => state.let_go = state.over.flatten(),
                     OfferEvent::Data { data, mime_type } if mine => {
-                        let item = state.over.take().flatten();
+                        state.over = None;
+                        let item = state.let_go.take();
                         shell.publish((self.on)(AreaEvent::Drop {
                             item,
                             mime: mime_type.clone(),
