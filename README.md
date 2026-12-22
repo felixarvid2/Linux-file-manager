@@ -85,6 +85,18 @@ Sökningen förstår samma ord som agenten använder, och du kan skriva dem sjä
 i Ctrl+F: `typ:pdf`, `typ:bild,heic`, `efter:2026-06`, `före:2026`,
 `större:5MB`, `mindre:1GB`.
 
+## Installera
+
+På Pop!_OS 24.04, Ubuntu 24.04, Debian 13 och nyare: hämta deb-paketet under
+[Releases](https://github.com/felixarvid2/Linux-file-manager/releases) och
+installera det.
+
+```sh
+sudo apt install ./hylla_*_amd64.deb
+```
+
+I LFS-bygget: `sudo lpkg install hylla`.
+
 ## Bygga
 
 ```sh
@@ -93,7 +105,7 @@ cargo build --release --locked
 install -Dm755 target/release/hylla ~/.local/bin/hylla
 ```
 
-I LFS-bygget: `lpkg install hylla`.
+`tools/deb.sh` bygger deb-paketet.
 
 Den här raden gör Hylla till standardprogram för mappar:
 

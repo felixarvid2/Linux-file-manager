@@ -17,5 +17,13 @@
   <url type="homepage">https://github.com/felixarvid2/Linux-file-manager</url>
   <content_rating type="oars-1.1"/>
   <provides><binary>hylla</binary><mediatype>inode/directory</mediatype></provides>
-  <releases><release version="0.1.0" date="2026-12-22"/></releases>
+  <releases>
+    <release version="0.2.0" date="2026-12-22">
+      <description>
+        <p>Ask the AI agent about the files you see, and choose which of its suggestions to carry out. Search by kind, date and size.</p>
+        <p xml:lang="sv">Fråga AI-agenten om filerna du ser, och välj vilka av dess förslag som ska göras. Sök efter typ, datum och storlek.</p>
+      </description>
+    </release>
+    <release version="0.1.0" date="2026-12-22"/>
+  </releases>
 </component>
