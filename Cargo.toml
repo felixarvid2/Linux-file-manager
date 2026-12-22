@@ -1,0 +1,51 @@
+[workspace]
+members = [".", "crates/core"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/felixarvid2/Linux-file-manager"
+
+[package]
+name = "hylla"
+description = "A file manager for the COSMIC desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+futures = "0.3.34"
+hylla-core = { path = "crates/core" }
+image = { version = "0.25.10", default-features = false }
+notify = "9.0.1"
+tokio = { version = "1.55.0", features = ["rt", "sync", "time", "process", "macros"] }
+zbus = { version = "5", default-features = false, features = ["tokio"] }
+
+# The libcosmic of COSMIC epoch 1.12.0, the same as the other apps in the LFS
+# build (cosmic-applet-ai, ai-installer), so they look and behave alike.
+[dependencies.libcosmic]
+git = "https://github.com/pop-os/libcosmic"
+rev = "be7937d5c2495d002311709d0e68c3f8f845265a"
+default-features = false
+features = ["advanced-shaping", "dbus-config", "multi-window", "tokio", "wayland", "winit"]
+
+[features]
+default = ["wgpu"]
+# Draw with the graphics card. Without it everything is drawn by the CPU.
+wgpu = ["libcosmic/wgpu"]
+
+[profile.dev]
+opt-level = 1
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 2
+debug = false
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+panic = "abort"
+strip = true
