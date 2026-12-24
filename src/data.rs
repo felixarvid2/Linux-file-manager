@@ -5,7 +5,7 @@ use std::borrow::Cow;
 use std::path::PathBuf;
 
 use cosmic::iced::clipboard::mime::{AllowedMimeTypes, AsMimeTypes};
-use hylla_core::uri;
+use stowfold_core::uri;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Files {

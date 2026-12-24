@@ -17,14 +17,14 @@ use cosmic::iced::{Point, Rectangle, Subscription, event, window};
 use cosmic::widget::{Id, text_input};
 use cosmic::{Application, ApplicationExt, Element};
 use futures::StreamExt;
-use hylla_core::config::{self, Config, FolderView, View};
-use hylla_core::drives::{self, Space};
-use hylla_core::entry::{Entry, SortBy};
-use hylla_core::ops::{self, Change, OnConflict, Outcome, Progress};
-use hylla_core::places::{self, Place};
-use hylla_core::preview::Preview;
-use hylla_core::trashbin::{self, TrashItem};
-use hylla_core::{Kind, actions, apps, archive, frecency, git, items, preview, search, tags, thumbs, tr, usage};
+use stowfold_core::config::{self, Config, FolderView, View};
+use stowfold_core::drives::{self, Space};
+use stowfold_core::entry::{Entry, SortBy};
+use stowfold_core::ops::{self, Change, OnConflict, Outcome, Progress};
+use stowfold_core::places::{self, Place};
+use stowfold_core::preview::Preview;
+use stowfold_core::trashbin::{self, TrashItem};
+use stowfold_core::{Kind, actions, apps, archive, frecency, git, items, preview, search, tags, thumbs, tr, usage};
 
 use crate::agent::{Agent, AgentMessage};
 use crate::area::AreaEvent;
@@ -325,7 +325,7 @@ impl Application for App {
     type Executor = cosmic::executor::Default;
     type Flags = Flags;
     type Message = Message;
-    const APP_ID: &'static str = "se.hylla.Hylla";
+    const APP_ID: &'static str = "io.github.felixarvid2.Stowfold";
 
     fn core(&self) -> &Core {
         &self.core
@@ -372,7 +372,7 @@ impl Application for App {
             actions: vec![],
             overlay: None,
             agent: Agent::new(),
-            past_here: hylla_core::past::here(),
+            past_here: stowfold_core::past::here(),
             dragging: false,
             over_place: None,
             cut: HashSet::new(),
@@ -618,7 +618,7 @@ impl App {
     }
 
     fn retitle(&mut self) -> Task {
-        let title = format!("{} — Hylla", self.tab().location.title());
+        let title = format!("{} — Stowfold", self.tab().location.title());
         match self.core.main_window_id() {
             Some(id) => self.set_window_title(title, id),
             None => Task::none(),
@@ -677,7 +677,7 @@ impl App {
                     blocking(
                         move || {
                             let count = !drives::is_slow(&d);
-                            hylla_core::entry::read_dir(&d, count)
+                            stowfold_core::entry::read_dir(&d, count)
                                 .map(|entries| Listing { entries, own: Entry::read(&d).ok(), ..Listing::default() })
                                 .map_err(|e| ops::explain(&e))
                         },
@@ -786,7 +786,7 @@ impl App {
                 for p in places::standard().iter().filter(|p| p.role != places::Role::Home) {
                     let Ok(mut e) = Entry::read(&p.path) else { continue };
                     if !drives::is_slow(&p.path)
-                        && let Ok(v) = hylla_core::entry::read_dir(&p.path, false)
+                        && let Ok(v) = stowfold_core::entry::read_dir(&p.path, false)
                     {
                         e.children = Some(v.len());
                         if matches!(p.role, places::Role::Public | places::Role::Templates) {
@@ -866,7 +866,7 @@ impl App {
         self.jobs.push(Job { id, doing, done, progress: progress.clone(), started: Instant::now(), way });
         cosmic::task::future(async move {
             let o = tokio::task::spawn_blocking(move || f(&progress)).await.unwrap_or_else(|_| Outcome {
-                errors: vec![tr("Något gick fel i Hylla.", "Something went wrong in Hylla.").into()],
+                errors: vec![tr("Något gick fel i Stowfold.", "Something went wrong in Stowfold.").into()],
                 ..Outcome::default()
             });
             cosmic::Action::App(Message::JobDone(id, o))
@@ -1013,7 +1013,7 @@ impl App {
         let mut groups: Vec<(apps::App, Vec<PathBuf>)> = vec![];
         let mut without = vec![];
         for f in files {
-            let mime = hylla_core::mime(&f.path, f.kind);
+            let mime = stowfold_core::mime(&f.path, f.kind);
             match apps::for_mime(&self.apps, &self.defaults, &mime).first() {
                 Some(a) => {
                     apps::note_recent(&f.path, &mime);
@@ -1040,7 +1040,7 @@ impl App {
 
     pub fn open_with(&mut self, app: &apps::App, files: &[PathBuf]) -> Task {
         for f in files {
-            apps::note_recent(f, &hylla_core::mime(f, Entry::read(f).map_or(Kind::Other, |e| e.kind)));
+            apps::note_recent(f, &stowfold_core::mime(f, Entry::read(f).map_or(Kind::Other, |e| e.kind)));
         }
         match apps::launch(app, files) {
             Ok(()) => self.read_recent(),
@@ -1110,9 +1110,9 @@ impl App {
                     let sort = self.config.folders.get(&d).map_or(self.config.sort, |f| f.sort);
                     tasks.push(blocking(
                         move || {
-                            let mut v = hylla_core::entry::read_dir(&d, false).unwrap_or_default();
+                            let mut v = stowfold_core::entry::read_dir(&d, false).unwrap_or_default();
                             v.retain(|e| hidden || !e.hidden);
-                            hylla_core::entry::sort(&mut v, sort);
+                            stowfold_core::entry::sort(&mut v, sort);
                             (d, v)
                         },
                         |(d, v)| Message::Columns(d, v),
@@ -1410,7 +1410,7 @@ impl App {
             Message::DropOn(l, mime, data, action) => {
                 self.over_place = None;
                 self.dragging = false;
-                if let Some((paths, _)) = hylla_core::uri::parse(&mime, &data) {
+                if let Some((paths, _)) = stowfold_core::uri::parse(&mime, &data) {
                     return self.dropped(&l, paths, action);
                 }
             }
@@ -1661,7 +1661,7 @@ impl App {
                 self.dragging = false;
                 let onto = item.and_then(|i| tab.shown.get(i)).filter(|e| e.is_dir()).map(|e| Location::Dir(e.path.clone()));
                 let to = onto.unwrap_or_else(|| tab.location.clone());
-                if let Some((paths, _)) = hylla_core::uri::parse(&mime, &data) {
+                if let Some((paths, _)) = stowfold_core::uri::parse(&mime, &data) {
                     tasks.push(self.dropped(&to, paths, action));
                 }
             }
@@ -1693,7 +1693,7 @@ impl App {
             AreaEvent::Drop { item, mime, data, action } => {
                 self.dragging = false;
                 let to = item.and_then(at).filter(Entry::is_dir).map_or(dir, |e| e.path);
-                match hylla_core::uri::parse(&mime, &data) {
+                match stowfold_core::uri::parse(&mime, &data) {
                     Some((paths, _)) => self.dropped(&Location::Dir(to), paths, action),
                     None => Task::none(),
                 }
@@ -1727,7 +1727,7 @@ impl App {
             AreaEvent::DropHover(o) => self.shelf_over = o.is_some(),
             AreaEvent::Drop { mime, data, .. } => {
                 (self.dragging, self.shelf_over) = (false, false);
-                if let Some((paths, _)) = hylla_core::uri::parse(&mime, &data) {
+                if let Some((paths, _)) = stowfold_core::uri::parse(&mime, &data) {
                     self.shelve(paths);
                 }
             }
@@ -2053,7 +2053,7 @@ impl App {
         self.back_to_scroll(pane)
     }
 
-    fn set_sort(&mut self, s: hylla_core::entry::Sort) {
+    fn set_sort(&mut self, s: stowfold_core::entry::Sort) {
         let hidden = self.config.show_hidden;
         let dir = self.dir();
         let tab = self.tab_mut();
@@ -2321,7 +2321,7 @@ impl App {
                 return message(Message::Tab(self.focus, i));
             }
             Cmd::NewWindow => {
-                let mut args = vec![std::env::current_exe().unwrap_or_else(|_| "hylla".into()).into_os_string()];
+                let mut args = vec![std::env::current_exe().unwrap_or_else(|_| "stowfold".into()).into_os_string()];
                 args.extend(self.dir().map(PathBuf::into_os_string));
                 if let Err(e) = apps::spawn(&args, None) {
                     return self.say_errors(&[e]);

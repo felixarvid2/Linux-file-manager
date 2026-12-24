@@ -31,7 +31,7 @@ jobs:
             exit 1
           fi
           test -s "data/releases/$version.md"
-          grep -q "<release version=\"$version\"" data/se.hylla.Hylla.metainfo.xml
+          grep -q "<release version=\"$version\"" data/io.github.felixarvid2.Stowfold.metainfo.xml
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Bibliotek och verktyg
         run: sudo apt-get update -q && sudo apt-get install -qy libxkbcommon-dev libwayland-dev dpkg-dev ffmpeg poppler-utils
@@ -42,12 +42,12 @@ jobs:
       - name: Provinstallera
         run: |
           sudo apt-get install -qy --no-install-recommends ./target/deb/*.deb
-          dpkg -V hylla
-          ! ldd /usr/bin/hylla | grep 'not found'
+          dpkg -V stowfold
+          ! ldd /usr/bin/stowfold | grep 'not found'
       - name: Publicera
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.v.outputs.version }}
         run: |
           gh release create "v$VERSION" target/deb/*.deb target/deb/*.sha256 \
-            --target "$GITHUB_SHA" --title "Hylla $VERSION" --notes-file "data/releases/$VERSION.md"
+            --target "$GITHUB_SHA" --title "Stowfold $VERSION" --notes-file "data/releases/$VERSION.md"

@@ -424,7 +424,7 @@ pub fn explain(e: &io::Error) -> String {
 fn temp_name(to: &Path) -> PathBuf {
     static N: AtomicU64 = AtomicU64::new(0);
     let n = N.fetch_add(1, Relaxed);
-    to.with_file_name(format!(".hylla-{}-{n}.part", std::process::id()))
+    to.with_file_name(format!(".stowfold-{}-{n}.part", std::process::id()))
 }
 
 fn copy_data(src: &Path, tmp: &Path, meta: &fs::Metadata, progress: &Progress) -> io::Result<()> {

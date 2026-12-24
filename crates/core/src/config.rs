@@ -1,5 +1,5 @@
-//! Settings (~/.config/hylla/config.toml) and what the program remembers by
-//! itself (~/.local/state/hylla).
+//! Settings (~/.config/stowfold/config.toml) and what the program remembers by
+//! itself (~/.local/state/stowfold).
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -35,11 +35,28 @@ pub fn config_home() -> PathBuf {
 }
 
 pub fn config_dir() -> PathBuf {
-    config_home().join("hylla")
+    config_home().join("stowfold")
 }
 
 pub fn state_dir() -> PathBuf {
-    base("XDG_STATE_HOME", ".local/state").join("hylla")
+    base("XDG_STATE_HOME", ".local/state").join("stowfold")
+}
+
+/// The program was called Hylla before 0.4.0. What it saved is moved to the
+/// new name, once: what is already under the new name is never touched.
+pub fn take_over_old_name() {
+    for new in [config_dir(), state_dir(), cache_home().join("stowfold")] {
+        take_over(&new.with_file_name("hylla"), &new);
+    }
+}
+
+fn take_over(old: &Path, new: &Path) {
+    if old.is_dir()
+        && new.symlink_metadata().is_err()
+        && let Err(e) = fs::rename(old, new)
+    {
+        eprintln!("stowfold: {} → {}: {e}", old.display(), new.display());
+    }
 }
 
 pub fn cache_home() -> PathBuf {
@@ -128,7 +145,7 @@ impl Config {
                 c
             }
             Err(e) => {
-                eprintln!("hylla: {}: {e}", file.display());
+                eprintln!("stowfold: {}: {e}", file.display());
                 let _ = fs::copy(file, file.with_extension("toml.trasig"));
                 Self::default()
             }
@@ -149,6 +166,25 @@ impl Config {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_the_old_name_saved_is_taken_over_once() {
+        let d = tempfile::tempdir().unwrap();
+        let (old, new) = (d.path().join("hylla"), d.path().join("stowfold"));
+        take_over(&old, &new);
+        assert!(!new.exists());
+        fs::create_dir(&old).unwrap();
+        fs::write(old.join("config.toml"), "a").unwrap();
+        take_over(&old, &new);
+        assert_eq!(fs::read(new.join("config.toml")).unwrap(), b"a");
+        assert!(!old.exists());
+        // The old program has been started again
+        fs::create_dir(&old).unwrap();
+        fs::write(old.join("config.toml"), "b").unwrap();
+        take_over(&old, &new);
+        assert_eq!(fs::read(new.join("config.toml")).unwrap(), b"a");
+        assert!(old.exists());
+    }
 
     #[test]
     fn round_trip_and_broken_file() {

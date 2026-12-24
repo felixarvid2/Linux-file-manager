@@ -1,5 +1,5 @@
 //! Your own entries in the right-click menu, as in Thunar and Nemo:
-//! ~/.config/hylla/actions.toml.
+//! ~/.config/stowfold/actions.toml.
 
 use std::path::{Path, PathBuf};
 

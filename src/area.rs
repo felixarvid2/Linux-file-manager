@@ -11,7 +11,7 @@ use cosmic::iced::clipboard::dnd::{DndAction, DndDestinationRectangle, DndEvent,
 use cosmic::iced::keyboard::{self, Modifiers};
 use cosmic::iced::{Border, Color, Event, Length, Point, Rectangle, Size, Vector};
 use cosmic::{Element, Renderer, Theme};
-use hylla_core::uri;
+use stowfold_core::uri;
 
 use crate::data::Files;
 use crate::geometry::Geometry;
@@ -242,7 +242,7 @@ impl<Message> Widget<Message, Theme, Renderer> for Area<'_, Message> {
                                 clipboard::start_dnd(
                                     clipboard,
                                     false,
-                                    Some(clipboard::DndSource::Widget(cosmic::widget::Id::new("hylla-drag"))),
+                                    Some(clipboard::DndSource::Widget(cosmic::widget::Id::new("stowfold-drag"))),
                                     icon,
                                     Box::new(files),
                                     DndAction::Copy | DndAction::Move,

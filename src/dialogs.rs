@@ -8,12 +8,12 @@ use cosmic::iced::advanced::text::Wrapping;
 use cosmic::iced::alignment::{Horizontal, Vertical};
 use cosmic::iced::{Color, Length};
 use cosmic::widget::{self, Id, button, column, container, row, text, text_input, toggler};
-use hylla_core::archive::{self, Format};
-use hylla_core::entry::{Entry, full_time, human_size};
-use hylla_core::ops::{self, OnConflict, Outcome};
-use hylla_core::rename::{self, Case, Line, Rule};
-use hylla_core::trashbin::TrashItem;
-use hylla_core::{apps, config, drives, items, preview, sums, tags, tr};
+use stowfold_core::archive::{self, Format};
+use stowfold_core::entry::{Entry, full_time, human_size};
+use stowfold_core::ops::{self, OnConflict, Outcome};
+use stowfold_core::rename::{self, Case, Line, Rule};
+use stowfold_core::trashbin::TrashItem;
+use stowfold_core::{apps, config, drives, items, preview, sums, tags, tr};
 
 use crate::app::{App, Message, Overlay, Setting, Task, blocking};
 use crate::art;
@@ -160,7 +160,7 @@ impl Dialog {
     }
 
     pub fn open_with(all: &[apps::App], defaults: &apps::Defaults, files: Vec<Entry>) -> Self {
-        let mime = hylla_core::mime(&files[0].path, files[0].kind);
+        let mime = stowfold_core::mime(&files[0].path, files[0].kind);
         let suited = apps::for_mime(all, defaults, &mime).into_iter().map(|a| a.id.clone()).collect();
         Dialog::OpenWith { files, mime, query: String::new(), suited, always: false }
     }
@@ -515,7 +515,7 @@ impl App {
         let mut c =
             column::with_capacity(5).push(title(head)).push(input(tr("Namn", "Name"), text, DialogMessage::Text).id(field())).spacing(14);
         if matches!(what, NameFor::File) {
-            let all = hylla_core::places::templates();
+            let all = stowfold_core::places::templates();
             if !all.is_empty() {
                 let mut r = widget::flex_row(
                     std::iter::once(
@@ -655,7 +655,7 @@ impl App {
             if let Some(t) = first.modified {
                 facts.push((tr("Ändrad", "Modified"), full_time(t)));
             }
-            facts.push((tr("Format", "Format"), hylla_core::mime(&first.path, first.kind)));
+            facts.push((tr("Format", "Format"), stowfold_core::mime(&first.path, first.kind)));
             if first.symlink
                 && let Ok(t) = std::fs::read_link(&first.path)
             {
@@ -682,7 +682,7 @@ impl App {
             );
         }
         perms = perms.push(
-            small(format!("{} · {mode:o}", hylla_core::entry::permissions(mode)))
+            small(format!("{} · {mode:o}", stowfold_core::entry::permissions(mode)))
                 .font(cosmic::font::mono())
                 .class(cosmic::theme::Text::Color(look.faint)),
         );

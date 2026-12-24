@@ -3,8 +3,8 @@
 
 use cosmic::iced::keyboard::key::Named;
 use cosmic::iced::keyboard::{Key, Modifiers};
-use hylla_core::entry::SortBy;
-use hylla_core::tr;
+use stowfold_core::entry::SortBy;
+use stowfold_core::tr;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Cmd {
@@ -115,7 +115,7 @@ impl Cmd {
             Cmd::QuickLook => ("Titta snabbt", "Quick look", "view-fullscreen-symbolic", tr("Mellanslag", "Space")),
             Cmd::Terminal => ("Öppna terminal här", "Open terminal here", "utilities-terminal-symbolic", "F4"),
             Cmd::Bookmark => ("Fäst i sidofältet", "Pin to sidebar", "pin-symbolic", "Ctrl+D"),
-            Cmd::Shelve => ("Lägg på hyllan", "Put on the shelf", "hylla:shelf", "Ctrl+S"),
+            Cmd::Shelve => ("Lägg på hyllan", "Put on the shelf", "stowfold:shelf", "Ctrl+S"),
             Cmd::ShelfCopy => ("Kopiera hyllan hit", "Copy the shelf here", "edit-copy-symbolic", ""),
             Cmd::ShelfMove => ("Flytta hyllan hit", "Move the shelf here", "edit-cut-symbolic", ""),
             Cmd::ShelfClear => ("Töm hyllan", "Clear the shelf", "edit-clear-symbolic", ""),
@@ -124,14 +124,14 @@ impl Cmd {
             Cmd::NextTab => ("Nästa flik", "Next tab", "go-next-symbolic", "Ctrl+Tab"),
             Cmd::PrevTab => ("Förra fliken", "Previous tab", "go-previous-symbolic", "Ctrl+Shift+Tab"),
             Cmd::NewWindow => ("Nytt fönster", "New window", "window-new-symbolic", "Ctrl+N"),
-            Cmd::Split => ("Delad vy", "Split view", "hylla:split", "F3"),
+            Cmd::Split => ("Delad vy", "Split view", "stowfold:split", "F3"),
             Cmd::SwitchPane => ("Byt panel", "Switch pane", "window-swap-symbolic", "Tab"),
             Cmd::CopyOther => ("Kopiera till andra panelen", "Copy to other pane", "edit-copy-symbolic", "F5"),
             Cmd::MoveOther => ("Flytta till andra panelen", "Move to other pane", "edit-cut-symbolic", "F6"),
-            Cmd::Grid => ("Rutnät", "Grid", "hylla:grid", "Ctrl+1"),
-            Cmd::List => ("Lista", "List", "hylla:list", "Ctrl+2"),
-            Cmd::Columns => ("Kolumner", "Columns", "hylla:columns", "Ctrl+3"),
-            Cmd::Map => ("Diskanvändning", "Disk usage", "hylla:map", "Ctrl+4"),
+            Cmd::Grid => ("Rutnät", "Grid", "stowfold:grid", "Ctrl+1"),
+            Cmd::List => ("Lista", "List", "stowfold:list", "Ctrl+2"),
+            Cmd::Columns => ("Kolumner", "Columns", "stowfold:columns", "Ctrl+3"),
+            Cmd::Map => ("Diskanvändning", "Disk usage", "stowfold:map", "Ctrl+4"),
             Cmd::ZoomIn => ("Större ikoner", "Larger icons", "zoom-in-symbolic", "Ctrl++"),
             Cmd::ZoomOut => ("Mindre ikoner", "Smaller icons", "zoom-out-symbolic", "Ctrl+-"),
             Cmd::Sort(SortBy::Name) => ("Sortera efter namn", "Sort by name", "view-sort-ascending-symbolic", ""),
@@ -139,12 +139,12 @@ impl Cmd {
             Cmd::Sort(SortBy::Modified) => ("Sortera efter ändrad", "Sort by modified", "view-sort-ascending-symbolic", ""),
             Cmd::Sort(SortBy::Kind) => ("Sortera efter typ", "Sort by type", "view-sort-ascending-symbolic", ""),
             Cmd::Hidden => ("Visa dolda filer", "Show hidden files", "image-red-eye-symbolic", "Ctrl+H"),
-            Cmd::Sidebar => ("Sidofältet", "Sidebar", "hylla:sidebar", "F9"),
-            Cmd::Preview => ("Förhandsvisning", "Preview panel", "hylla:preview", "F11"),
+            Cmd::Sidebar => ("Sidofältet", "Sidebar", "stowfold:sidebar", "F9"),
+            Cmd::Preview => ("Förhandsvisning", "Preview panel", "stowfold:preview", "F11"),
             Cmd::Restore => ("Återställ", "Restore", "edit-undo-symbolic", ""),
             Cmd::EmptyTrash => ("Töm papperskorgen…", "Empty the trash…", "user-trash-full-symbolic", ""),
             Cmd::Actions => ("Egna menyval…", "Own menu entries…", "application-x-addon-symbolic", ""),
-            Cmd::Agent => ("Fråga agenten", "Ask the agent", "hylla:agent", "Ctrl+J"),
+            Cmd::Agent => ("Fråga agenten", "Ask the agent", "stowfold:agent", "Ctrl+J"),
             Cmd::Settings => ("Inställningar", "Settings", "emblem-system-symbolic", "Ctrl+,"),
             Cmd::Shortcuts => ("Kortkommandon", "Keyboard shortcuts", "input-keyboard-symbolic", "F1"),
         }

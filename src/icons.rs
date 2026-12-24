@@ -169,31 +169,33 @@ pub fn body(name: &str) -> Option<&'static str> {
             r#"<circle ~ cx="10.700" cy="10.700" r="6.700"/><path d="m15.700 15.700 4.600 4.600M10.700 8v5.400M8 10.700h5.400"/>"#
         }
         "zoom-out-symbolic" => r#"<circle ~ cx="10.700" cy="10.700" r="6.700"/><path d="m15.700 15.700 4.600 4.600M8 10.700h5.400"/>"#,
-        // Hylla's own
-        "hylla:grid" => {
+        // Stowfold's own
+        "stowfold:grid" => {
             r#"<rect ~ x="4" y="4" width="6.700" height="6.700" rx="1.900"/><rect ~ x="13.300" y="4" width="6.700" height="6.700" rx="1.900"/><rect ~ x="4" y="13.300" width="6.700" height="6.700" rx="1.900"/><rect ~ x="13.300" y="13.300" width="6.700" height="6.700" rx="1.900"/>"#
         }
-        "hylla:list" => r#"<path d="M9 6.500h11M9 12h11M9 17.500h11M4.500 6.500h.01M4.500 12h.01M4.500 17.500h.01"/>"#,
-        "hylla:columns" => r#"<rect ~ x="3.500" y="4.500" width="17" height="15" rx="3.200"/><path d="M9.200 4.500v15M14.800 4.500v15"/>"#,
-        "hylla:map" => r#"<rect ~ x="3.500" y="4.500" width="17" height="15" rx="3.200"/><path d="M12.500 4.500v15M12.500 12.500h8"/>"#,
-        "hylla:split" => r#"<rect ~ x="3.500" y="4.500" width="17" height="15" rx="3.200"/><path d="M12 4.500v15"/>"#,
-        "hylla:preview" => {
+        "stowfold:list" => r#"<path d="M9 6.500h11M9 12h11M9 17.500h11M4.500 6.500h.01M4.500 12h.01M4.500 17.500h.01"/>"#,
+        "stowfold:columns" => {
+            r#"<rect ~ x="3.500" y="4.500" width="17" height="15" rx="3.200"/><path d="M9.200 4.500v15M14.800 4.500v15"/>"#
+        }
+        "stowfold:map" => r#"<rect ~ x="3.500" y="4.500" width="17" height="15" rx="3.200"/><path d="M12.500 4.500v15M12.500 12.500h8"/>"#,
+        "stowfold:split" => r#"<rect ~ x="3.500" y="4.500" width="17" height="15" rx="3.200"/><path d="M12 4.500v15"/>"#,
+        "stowfold:preview" => {
             r#"<path ~ stroke="none" d="M14.500 4.500h2.800a3.200 3.200 0 0 1 3.200 3.200v8.600a3.200 3.200 0 0 1-3.200 3.200h-2.800z"/><rect x="3.500" y="4.500" width="17" height="15" rx="3.200"/><path d="M14.500 4.500v15"/>"#
         }
-        "hylla:sidebar" => {
+        "stowfold:sidebar" => {
             r#"<path ~ stroke="none" d="M9.500 4.500H6.700a3.200 3.200 0 0 0-3.200 3.200v8.600a3.200 3.200 0 0 0 3.200 3.200h2.800z"/><rect x="3.500" y="4.500" width="17" height="15" rx="3.200"/><path d="M9.500 4.500v15"/>"#
         }
-        "hylla:shelf" => {
+        "stowfold:shelf" => {
             r#"<path d="M3 20h18"/><rect ~ x="4.700" y="5" width="4" height="11.700" rx="1.200"/><rect ~ x="8.700" y="7.500" width="4" height="9.200" rx="1.200"/><path ~ d="m15 6.200 2.600-.7a1 1 0 0 1 1.200.7l2.200 8.700a1 1 0 0 1-.7 1.200l-2.100.5a1 1 0 0 1-1.200-.7L14.300 7.400a1 1 0 0 1 .7-1.200z"/>"#
         }
-        "hylla:branch" => {
+        "stowfold:branch" => {
             r#"<path d="M6.500 8.700v6.600M17.500 8.700c0 4.300-11 2.500-11 6.600"/><circle ~ cx="6.500" cy="6" r="2.700"/><circle ~ cx="6.500" cy="18" r="2.700"/><circle ~ cx="17.500" cy="6" r="2.700"/>"#
         }
-        "hylla:agent" => {
+        "stowfold:agent" => {
             r#"<path ~ d="M10.500 4.200c.8 4.300 2.500 6 6.800 6.800-4.300.8-6 2.500-6.800 6.800-.8-4.300-2.500-6-6.800-6.800 4.300-.8 6-2.500 6.800-6.800z"/><path d="M18.200 15.700v4.600M15.900 18h4.600M18.700 4v3.200M17.100 5.600h3.200"/>"#
         }
         "media-playback-stop-symbolic" => r#"<rect ~ x="6" y="6" width="12" height="12" rx="2.600"/>"#,
-        "hylla:dot" => r#"<circle cx="12" cy="12" r="6" fill="currentColor"/>"#,
+        "stowfold:dot" => r#"<circle cx="12" cy="12" r="6" fill="currentColor"/>"#,
         _ => return None,
     })
 }
@@ -214,7 +216,7 @@ mod tests {
         let mut n = 0;
         for f in std::fs::read_dir(src).unwrap().flatten() {
             let s = std::fs::read_to_string(f.path()).unwrap();
-            for name in s.split('"').filter(|w| w.ends_with("-symbolic") || (w.starts_with("hylla:") && w.len() > 6)) {
+            for name in s.split('"').filter(|w| w.ends_with("-symbolic") || (w.starts_with("stowfold:") && w.len() > 9)) {
                 if name.contains(|c: char| c.is_whitespace()) || name.len() < 10 {
                     continue;
                 }

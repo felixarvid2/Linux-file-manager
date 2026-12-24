@@ -2,13 +2,13 @@
 members = [".", "crates/core"]
 
 [workspace.package]
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/felixarvid2/Linux-file-manager"
 
 [package]
-name = "hylla"
+name = "stowfold"
 description = "A file manager for the COSMIC desktop"
 version.workspace = true
 edition.workspace = true
@@ -17,7 +17,7 @@ repository.workspace = true
 
 [dependencies]
 futures = "0.3.34"
-hylla-core = { path = "crates/core" }
+stowfold-core = { path = "crates/core" }
 image = { version = "0.25.10", default-features = false }
 notify = "9.0.1"
 serde_json = "1.0.157"

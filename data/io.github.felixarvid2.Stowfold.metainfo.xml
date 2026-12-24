@@ -1,23 +1,30 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>se.hylla.Hylla</id>
+  <id>io.github.felixarvid2.Stowfold</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-or-later</project_license>
-  <name>Hylla</name>
+  <name>Stowfold</name>
   <summary>Find, look at and move your files</summary>
   <summary xml:lang="sv">Hitta, titta på och flytta dina filer</summary>
-  <developer id="se.hylla"><name>Hylla</name></developer>
+  <developer id="io.github.felixarvid2"><name>Stowfold</name></developer>
   <description>
     <p>A file manager for the COSMIC desktop. It brings together what is best in others: columns, split view, quick look, tabs, undo, tags, batch rename and a map of what takes up space.</p>
     <p xml:lang="sv">En filhanterare för skrivbordet COSMIC. Den samlar det bästa från andra: kolumner, delad vy, snabbtitt, flikar, ångra, etiketter, namnbyte av många filer och en karta över vad som tar plats.</p>
     <p>On the shelf you collect files from different folders, and then copy or move them all at once.</p>
     <p xml:lang="sv">På hyllan samlar du filer från olika mappar, och kopierar eller flyttar sedan alla på en gång.</p>
   </description>
-  <launchable type="desktop-id">se.hylla.Hylla.desktop</launchable>
+  <launchable type="desktop-id">io.github.felixarvid2.Stowfold.desktop</launchable>
   <url type="homepage">https://github.com/felixarvid2/Linux-file-manager</url>
   <content_rating type="oars-1.1"/>
-  <provides><binary>hylla</binary><mediatype>inode/directory</mediatype></provides>
+  <provides><id>se.hylla.Hylla</id><binary>stowfold</binary><mediatype>inode/directory</mediatype></provides>
+  <replaces><id>se.hylla.Hylla</id></replaces>
   <releases>
+    <release version="0.4.0" date="2026-12-24">
+      <description>
+        <p>Hylla is now called Stowfold. Settings, bookmarks and history come along.</p>
+        <p xml:lang="sv">Hylla heter nu Stowfold. Inställningar, bokmärken och historik följer med.</p>
+      </description>
+    </release>
     <release version="0.3.0" date="2026-12-22">
       <description>
         <p>See a file or folder as it was before, compare it with today and put it back. Needs hourly snapshots of the home folder, as the LFS build has.</p>

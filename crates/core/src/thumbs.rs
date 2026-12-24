@@ -76,7 +76,7 @@ fn write_cached(file: &Path, img: &RgbaImage, uri: &str, time: u64) {
         e.set_compression(png::Compression::Fast);
         e.add_text_chunk("Thumb::URI".into(), uri.into()).ok()?;
         e.add_text_chunk("Thumb::MTime".into(), time.to_string()).ok()?;
-        e.add_text_chunk("Software".into(), "Hylla".into()).ok()?;
+        e.add_text_chunk("Software".into(), "Stowfold".into()).ok()?;
         let mut w = e.write_header().ok()?;
         w.write_image_data(img.as_raw()).ok()?;
         w.finish().ok()
@@ -153,7 +153,7 @@ fn cover(path: &Path) -> Option<DynamicImage> {
 fn from_tool(command: impl Fn(&Path) -> Command) -> Option<DynamicImage> {
     static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let dir = crate::config::cache_home().join("hylla");
+    let dir = crate::config::cache_home().join("stowfold");
     fs::create_dir_all(&dir).ok()?;
     let out = dir.join(format!("{}-{n}.png", std::process::id()));
     let mut child = command(&out).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().ok()?;

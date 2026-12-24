@@ -6,10 +6,10 @@ use cosmic::iced::alignment::{Horizontal, Vertical};
 use cosmic::iced::widget::{image, responsive, stack};
 use cosmic::iced::{Color, ContentFit, Length, Size};
 use cosmic::widget::{self, button, column, container, row, text};
-use hylla_core::entry::{Entry, full_time, human_size, human_time};
-use hylla_core::places::Role;
-use hylla_core::preview::{Body, folder_size_text};
-use hylla_core::{Kind, config, items, sv, tr, trashbin};
+use stowfold_core::entry::{Entry, full_time, human_size, human_time};
+use stowfold_core::places::Role;
+use stowfold_core::preview::{Body, folder_size_text};
+use stowfold_core::{Kind, config, items, sv, tr, trashbin};
 
 use crate::app::{App, Drive, Message, Shown};
 use crate::art;
@@ -401,7 +401,7 @@ impl App {
     fn welcome<'a>(&'a self, look: Look, room: f32) -> Element<'a, Message> {
         const HIGH: f32 = 176.0;
         let [card, accent] = [look.card, crate::view::lively(look.accent)].map(crate::style::bytes);
-        let hour = hylla_core::entry::hour_now();
+        let hour = stowfold_core::entry::hour_now();
         let view = widget::svg(art::view_out((room, HIGH), look.l + 4.0, card, accent, look.dark, hour)).width(room).height(HIGH);
         let ink = if look.dark { mix(look.text, Color::WHITE, 0.5) } else { look.text };
         let search = row::with_capacity(3)
@@ -426,7 +426,7 @@ impl App {
     }
 
     fn summary(&self) -> String {
-        let mut v = vec![hylla_core::entry::long_date()];
+        let mut v = vec![stowfold_core::entry::long_date()];
         if let Some(s) = self
             .drives
             .iter()
@@ -511,7 +511,7 @@ fn drive_card<'a>(look: Look, d: &Drive) -> Element<'a, Message> {
 }
 
 fn greeting() -> String {
-    let hour = hylla_core::entry::hour_now();
+    let hour = stowfold_core::entry::hour_now();
     let (s, e) = match hour {
         5..=9 => ("God morgon", "Good morning"),
         10..=17 => ("Hej", "Hello"),

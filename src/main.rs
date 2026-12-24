@@ -1,4 +1,4 @@
-//! Hylla: a file manager for the COSMIC desktop.
+//! Stowfold: a file manager for the COSMIC desktop.
 
 mod acp;
 mod agent;
@@ -24,7 +24,7 @@ mod view;
 use std::path::PathBuf;
 
 use cosmic::iced::{Limits, Size};
-use hylla_core::{tr, uri};
+use stowfold_core::{tr, uri};
 
 use app::{App, Flags};
 use tab::Location;
@@ -37,14 +37,14 @@ fn main() -> cosmic::iced::Result {
                 println!(
                     "{}",
                     tr(
-                        "Användning: hylla [--trash | --recent | MAPP eller FIL …]\n\nMappar öppnas i var sin flik. En fil visas markerad i sin mapp.",
-                        "Usage: hylla [--trash | --recent | FOLDER or FILE …]\n\nEach folder opens in a tab. A file is shown selected in its folder."
+                        "Användning: stowfold [--trash | --recent | MAPP eller FIL …]\n\nMappar öppnas i var sin flik. En fil visas markerad i sin mapp.",
+                        "Usage: stowfold [--trash | --recent | FOLDER or FILE …]\n\nEach folder opens in a tab. A file is shown selected in its folder."
                     )
                 );
                 return Ok(());
             }
             Some("--version" | "-V") => {
-                println!("hylla {}", env!("CARGO_PKG_VERSION"));
+                println!("stowfold {}", env!("CARGO_PKG_VERSION"));
                 return Ok(());
             }
             Some("--trash" | "trash:///" | "trash:") => flags.locations.push(Location::Trash),
@@ -64,11 +64,12 @@ fn main() -> cosmic::iced::Result {
                         }
                         flags.select.push(p);
                     }
-                    Err(e) => eprintln!("hylla: {}: {}", path.display(), hylla_core::ops::explain(&e)),
+                    Err(e) => eprintln!("stowfold: {}: {}", path.display(), stowfold_core::ops::explain(&e)),
                 }
             }
         }
     }
+    stowfold_core::config::take_over_old_name();
     let settings =
         cosmic::app::Settings::default().size(Size::new(1180.0, 760.0)).size_limits(Limits::NONE.min_width(420.0).min_height(320.0));
     cosmic::app::run::<App>(settings, flags)

@@ -146,7 +146,7 @@ mod tests {
     fn kinds() {
         assert_eq!(of_file("a.JPG", false), Kind::Image);
         assert_eq!(of_file("Makefile", false), Kind::Code);
-        assert_eq!(of_file("hylla", true), Kind::Program);
+        assert_eq!(of_file("stowfold", true), Kind::Program);
         assert_eq!(of_file("run.sh", true), Kind::Code);
         assert_eq!(of_file("what", false), Kind::Other);
     }

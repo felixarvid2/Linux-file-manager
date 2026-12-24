@@ -9,10 +9,10 @@ use std::time::Instant;
 
 use cosmic::iced::Size;
 use cosmic::iced::keyboard::Modifiers;
-use hylla_core::config::{Config, View};
-use hylla_core::entry::{self, Entry, Sort};
-use hylla_core::trashbin::TrashItem;
-use hylla_core::{git, tr, usage};
+use stowfold_core::config::{Config, View};
+use stowfold_core::entry::{self, Entry, Sort};
+use stowfold_core::trashbin::TrashItem;
+use stowfold_core::{git, tr, usage};
 
 use crate::geometry::Geometry;
 
@@ -45,11 +45,11 @@ impl Location {
     pub fn title(&self) -> String {
         match self {
             Location::Home => tr("Översikt", "Overview").into(),
-            Location::Dir(p) if *p == hylla_core::config::home() => tr("Hem", "Home").into(),
+            Location::Dir(p) if *p == stowfold_core::config::home() => tr("Hem", "Home").into(),
             Location::Dir(p) => p.file_name().map_or_else(|| tr("Dator", "Computer").into(), |n| n.to_string_lossy().into_owned()),
             Location::Recent => tr("Senaste", "Recent").into(),
             Location::Trash => tr("Papperskorgen", "Trash").into(),
-            Location::Tag(t) => hylla_core::tags::label(t).into(),
+            Location::Tag(t) => stowfold_core::tags::label(t).into(),
             Location::Search { query, .. } => format!("”{query}”"),
         }
     }
@@ -57,7 +57,7 @@ impl Location {
     pub fn icon(&self) -> &'static str {
         match self {
             Location::Home => "go-home-symbolic",
-            Location::Dir(p) if *p == hylla_core::config::home() => "user-home-symbolic",
+            Location::Dir(p) if *p == stowfold_core::config::home() => "user-home-symbolic",
             Location::Dir(_) => "folder-symbolic",
             Location::Recent => "document-open-recent-symbolic",
             Location::Trash => "user-trash-symbolic",
@@ -377,7 +377,7 @@ mod tests {
             .map(|n| Entry {
                 path: Path::new("/x").join(n),
                 name: (*n).into(),
-                kind: hylla_core::Kind::Text,
+                kind: stowfold_core::Kind::Text,
                 size: 1,
                 modified: None,
                 mode: 0,

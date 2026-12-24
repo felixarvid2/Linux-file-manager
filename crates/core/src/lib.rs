@@ -1,4 +1,4 @@
-//! The engine of Hylla: listing, file operations with undo, search, previews,
+//! The engine of Stowfold: listing, file operations with undo, search, previews,
 //! tags, git status and so on. Nothing here knows about the user interface,
 //! so everything can be tested without a display.
 

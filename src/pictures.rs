@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 
 use cosmic::iced::core::image::Handle;
-use hylla_core::entry::Entry;
-use hylla_core::{Kind, drives, thumbs};
+use stowfold_core::entry::Entry;
+use stowfold_core::{Kind, drives, thumbs};
 
 /// How many are made at the same time, and how much memory they may take.
 const AT_ONCE: usize = 4;
@@ -315,7 +315,7 @@ mod tests {
         let d = std::env::temp_dir();
         let e: Vec<Entry> = (0..9)
             .map(|i| {
-                let p = d.join(format!("hylla-{}-{i}.png", std::process::id()));
+                let p = d.join(format!("stowfold-{}-{i}.png", std::process::id()));
                 std::fs::write(&p, "x").unwrap();
                 let e = Entry::read(&p).unwrap();
                 std::fs::remove_file(p).unwrap();

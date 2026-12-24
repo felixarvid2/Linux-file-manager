@@ -1,12 +1,15 @@
-# Hylla
+# Stowfold
 
 En filhanterare för skrivbordet COSMIC, skriven i Rust med libcosmic. Den
 följer skrivbordets färger, hörn och ljusa eller mörka läge, och talar svenska
 eller engelska efter systemets språk.
 
+*Stow* är att stuva undan, och *fold* finns i *folder*. Före 0.4.0 hette
+programmet Hylla.
+
 ![Översikten med landskapet, mapparna och de senaste filerna](docs/oversikt.png)
 
-Mappar och ikoner är ritade för Hylla och tar sin färg från skrivbordets
+Mappar och ikoner är ritade för Stowfold och tar sin färg från skrivbordets
 accentfärg. Landskapet på översikten gör det också, och solen står där den ska
 vid den tid på dygnet det är. Bilder i en mapp sticker upp ur den.
 
@@ -113,17 +116,17 @@ På Pop!_OS 24.04, Ubuntu 24.04, Debian 13 och nyare: hämta deb-paketet under
 installera det.
 
 ```sh
-sudo apt install ./hylla_*_amd64.deb
+sudo apt install ./stowfold_*_amd64.deb
 ```
 
-I LFS-bygget: `sudo lpkg install hylla`.
+I LFS-bygget: `sudo lpkg install stowfold`.
 
 ## Bygga
 
 ```sh
 sudo apt install libxkbcommon-dev libwayland-dev   # eller motsvarande
 cargo build --release --locked
-install -Dm755 target/release/hylla ~/.local/bin/hylla
+install -Dm755 target/release/stowfold ~/.local/bin/stowfold
 ```
 
 `tools/deb.sh` bygger deb-paketet.
@@ -133,10 +136,10 @@ skriv vad som är nytt i `data/releases/<version>.md`. Pusha sedan taggen
 `v<version>`, eller starta flödet *release* under Actions. Det kör testerna,
 bygger deb-paketet, provinstallerar det och publicerar releasen.
 
-Den här raden gör Hylla till standardprogram för mappar:
+Den här raden gör Stowfold till standardprogram för mappar:
 
 ```sh
-xdg-mime default se.hylla.Hylla.desktop inode/directory
+xdg-mime default io.github.felixarvid2.Stowfold.desktop inode/directory
 ```
 
 `cargo build --no-default-features` ger en version som ritar med processorn i
@@ -154,7 +157,7 @@ De här programmen behövs inte, men används när de finns:
 
 ## Egna menyval
 
-*Egna menyval…* i menyn öppnar `~/.config/hylla/actions.toml`:
+*Egna menyval…* i menyn öppnar `~/.config/stowfold/actions.toml`:
 
 ```toml
 [[action]]

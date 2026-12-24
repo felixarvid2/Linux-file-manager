@@ -1,12 +1,12 @@
-//! Hylla's own icons for folders and files, drawn as SVG in the colours they
+//! Stowfold's own icons for folders and files, drawn as SVG in the colours they
 //! need: folders take the accent colour of the desktop, or that of their tag.
 
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};
 
 use cosmic::iced::core::svg::Handle;
-use hylla_core::Kind;
-use hylla_core::places::Role;
+use stowfold_core::Kind;
+use stowfold_core::places::Role;
 
 pub type Rgb = [u8; 3];
 

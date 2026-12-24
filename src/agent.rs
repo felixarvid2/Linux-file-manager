@@ -11,10 +11,10 @@ use cosmic::iced::alignment::{Horizontal, Vertical};
 use cosmic::iced::widget::scrollable::{Direction, Scrollbar};
 use cosmic::iced::{Background, Border, Color, Length, Subscription};
 use cosmic::widget::{self, Id, button, column, container, markdown, row, text, text_input};
-use hylla_core::agent::Setup;
-use hylla_core::ask::{self, Given, Seen};
-use hylla_core::plan::{self, Plan, Step};
-use hylla_core::{Entry, agent, config, items, sv, tags, tr};
+use stowfold_core::agent::Setup;
+use stowfold_core::ask::{self, Given, Seen};
+use stowfold_core::plan::{self, Plan, Step};
+use stowfold_core::{Entry, agent, config, items, sv, tags, tr};
 use tokio::sync::mpsc::UnboundedSender;
 
 use crate::acp::{self, Command, Event, Permission};
@@ -518,7 +518,7 @@ impl App {
         let look = Look::now();
         let a = &self.agent;
         let head = row::with_capacity(5)
-            .push(tinted("hylla:agent", 20, look.accent_text))
+            .push(tinted("stowfold:agent", 20, look.accent_text))
             .push(
                 column::with_capacity(2)
                     .push(text::heading(tr("Agenten", "The agent")))
@@ -610,7 +610,7 @@ impl App {
         };
         let [rest, over, down] = look.raised();
         let mut c = column::with_capacity(8)
-            .push(container(tinted("hylla:agent", 40, alpha(look.accent_text, 0.85))).center_x(Length::Fill).padding([26, 0, 4, 0]))
+            .push(container(tinted("stowfold:agent", 40, alpha(look.accent_text, 0.85))).center_x(Length::Fill).padding([26, 0, 4, 0]))
             .push(container(text::title4(tr("Vad vill du göra?", "What do you want to do?"))).center_x(Length::Fill).padding([0, 0, 10, 0]))
             .spacing(7);
         for i in ideas {
@@ -662,7 +662,7 @@ impl App {
             with = with.push(container(quiet(look, tr("Inga filer skickas med", "No files are sent"))).padding([4, 4]));
         } else {
             let words = plural(names, tr("1 namn", "1 name"), tr("{} namn", "{} names"));
-            with = with.push(chip("hylla:list", words, a.names, say(AgentMessage::WithNames(!a.names))));
+            with = with.push(chip("stowfold:list", words, a.names, say(AgentMessage::WithNames(!a.names))));
             if texts > 0 && a.names {
                 let words = plural(texts, tr("Texten i filen", "The text of the file"), tr("Texten i {} filer", "The text of {} files"));
                 with = with.push(chip("insert-text-symbolic", words, a.texts, say(AgentMessage::WithTexts(!a.texts))));

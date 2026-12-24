@@ -1,12 +1,12 @@
 [Desktop Entry]
 Type=Application
-Name=Hylla
+Name=Stowfold
 GenericName=File Manager
 GenericName[sv]=Filhanterare
 Comment=Find, look at and move your files
 Comment[sv]=Hitta, titta på och flytta dina filer
-Exec=hylla %U
-Icon=se.hylla.Hylla
+Exec=stowfold %U
+Icon=io.github.felixarvid2.Stowfold
 Terminal=false
 StartupNotify=true
 Categories=System;FileTools;FileManager;
@@ -18,14 +18,14 @@ Actions=new-window;recent;trash;
 [Desktop Action new-window]
 Name=New window
 Name[sv]=Nytt fönster
-Exec=hylla
+Exec=stowfold
 
 [Desktop Action recent]
 Name=Recent
 Name[sv]=Senaste
-Exec=hylla --recent
+Exec=stowfold --recent
 
 [Desktop Action trash]
 Name=Trash
 Name[sv]=Papperskorgen
-Exec=hylla --trash
+Exec=stowfold --trash

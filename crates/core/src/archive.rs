@@ -68,7 +68,7 @@ pub fn create(paths: &[PathBuf], dest: &Path, format: Format, progress: &Progres
     }
     let size = |p: &Path| p.symlink_metadata().ok().filter(fs::Metadata::is_file).map_or(0, |m| m.len());
     progress.total.store(files.iter().map(|(p, _)| size(p)).sum::<u64>().max(1), Relaxed);
-    let tmp = dest.with_file_name(format!(".hylla-{}.arkiv", std::process::id()));
+    let tmp = dest.with_file_name(format!(".stowfold-{}.arkiv", std::process::id()));
     let result = write(&files, &tmp, format, progress).and_then(|()| crate::ops::rename_noreplace(&tmp, dest).map_err(message));
     if let Err(e) = result {
         let _ = fs::remove_file(&tmp);
@@ -197,7 +197,7 @@ pub fn extract(path: &Path, dest: &Path, progress: &Progress) -> Result<Outcome,
     let ext = extension(&name).len();
     let stem = if ext == 0 { &name[..] } else { &name[..name.len() - ext - 1] };
     progress.total.store(path.metadata().map_or(1, |m| m.len()), Relaxed);
-    let tmp = dest.join(format!(".hylla-{}-uppackning", std::process::id()));
+    let tmp = dest.join(format!(".stowfold-{}-uppackning", std::process::id()));
     fs::create_dir(&tmp).map_err(message)?;
     let result = unpack(path, &tmp, progress).and_then(|()| {
         let top: Vec<_> = fs::read_dir(&tmp).map_err(message)?.flatten().map(|e| e.path()).collect();
@@ -374,7 +374,7 @@ mod tests {
         let file = d.path().join("ond.zip");
         let mut z = zip::ZipWriter::new(File::create(&file).unwrap());
         let o = zip::write::SimpleFileOptions::default();
-        for n in ["../smitare", "/tmp/hylla-smitare", "snäll"] {
+        for n in ["../smitare", "/tmp/stowfold-smitare", "snäll"] {
             z.start_file(n, o).unwrap();
             z.write_all(b"x").unwrap();
         }
@@ -411,7 +411,7 @@ mod tests {
             .filter(|e| e.file_name().to_string_lossy().contains("smitare") && !e.path().starts_with(&out))
             .collect();
         assert!(outside.is_empty(), "{outside:?}");
-        assert!(!Path::new("/tmp/hylla-smitare").exists());
+        assert!(!Path::new("/tmp/stowfold-smitare").exists());
         assert!(!out.join("ut").exists());
     }
 

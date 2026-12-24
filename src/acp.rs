@@ -2,7 +2,7 @@
 //! over a WebSocket to `goose serve`, as the other programs of the LFS build
 //! speak it (agent/cosmic-applet-ai/src/acp.rs there).
 //!
-//! Hylla tells goose that it lends out neither files nor a terminal: the
+//! Stowfold tells goose that it lends out neither files nor a terminal: the
 //! agent only gets what is written in the questions.
 
 use std::collections::HashMap;
@@ -11,8 +11,8 @@ use std::time::Duration;
 use cosmic::iced::{Subscription, stream};
 use futures::channel::mpsc::Sender;
 use futures::{SinkExt, StreamExt};
-use hylla_core::{agent, tr};
 use serde_json::{Value, json};
+use stowfold_core::{agent, tr};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tokio_tungstenite::connect_async;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
@@ -102,7 +102,7 @@ impl Talk {
             json!({
                 "protocolVersion": 1,
                 "clientCapabilities": {"fs": {"readTextFile": false, "writeTextFile": false}, "terminal": false},
-                "clientInfo": {"name": "hylla", "version": env!("CARGO_PKG_VERSION")},
+                "clientInfo": {"name": "stowfold", "version": env!("CARGO_PKG_VERSION")},
             }),
         )
     }

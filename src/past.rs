@@ -12,12 +12,12 @@ use cosmic::iced::keyboard::key::Named;
 use cosmic::iced::widget::{image, responsive};
 use cosmic::iced::{Color, ContentFit, Length};
 use cosmic::widget::{button, column, container, row, text};
-use hylla_core::diff::{self, Diff};
-use hylla_core::entry::{human_size, human_time};
-use hylla_core::ops::{self, Outcome};
-use hylla_core::past::{self, Fate, Folder, Version};
-use hylla_core::preview::{self, Body};
-use hylla_core::{Entry, Kind, apps, config, items, thumbs, tr};
+use stowfold_core::diff::{self, Diff};
+use stowfold_core::entry::{human_size, human_time};
+use stowfold_core::ops::{self, Outcome};
+use stowfold_core::past::{self, Fate, Folder, Version};
+use stowfold_core::preview::{self, Body};
+use stowfold_core::{Entry, Kind, apps, config, items, thumbs, tr};
 
 use crate::app::{App, Message, Overlay, Task, blocking};
 use crate::art;
@@ -273,7 +273,7 @@ impl App {
     /// A copy that is only for looking at: not among the recent files.
     fn open_lent(&mut self, p: &Path) -> Task {
         let Ok(e) = Entry::read(p) else { return Task::none() };
-        let mime = hylla_core::mime(p, e.kind);
+        let mime = stowfold_core::mime(p, e.kind);
         match apps::for_mime(&self.apps, &self.defaults, &mime).first() {
             Some(a) => match apps::launch(a, &[p.to_path_buf()]) {
                 Ok(()) => Task::none(),

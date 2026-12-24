@@ -10,10 +10,10 @@ use cosmic::iced::alignment::{Horizontal, Vertical};
 use cosmic::iced::widget::{image, opaque, responsive, stack};
 use cosmic::iced::{Color, ContentFit, Length, Point, Rectangle, Size, Vector};
 use cosmic::widget::{self, button, column, container, mouse_area, row, svg, text, text_input};
-use hylla_core::config::{ICON_SIZES, View};
-use hylla_core::entry::{Entry, SortBy, human_size, human_time};
-use hylla_core::places::Role;
-use hylla_core::{Kind, config, git, items, tags, tr, uri, usage};
+use stowfold_core::config::{ICON_SIZES, View};
+use stowfold_core::entry::{Entry, SortBy, human_size, human_time};
+use stowfold_core::places::Role;
+use stowfold_core::{Kind, config, git, items, tags, tr, uri, usage};
 
 use crate::app::{App, Drive, Message, Overlay, arrived, files_id, find_id};
 use crate::area::Area;
@@ -613,7 +613,7 @@ impl App {
             }
             if tab.map && tab.usage.is_none() {
                 let n = self.counted.load(std::sync::atomic::Ordering::Relaxed);
-                return self.empty("hylla:map", tr("Räknar ihop…", "Adding up…"), format!("{} {}", n, tr("filer", "files")));
+                return self.empty("stowfold:map", tr("Räknar ihop…", "Adding up…"), format!("{} {}", n, tr("filer", "files")));
             }
             if tab.view == View::Columns && !tab.map && tab.location.dir().is_some() {
                 return self.columns(i, tab, size);
@@ -1049,7 +1049,7 @@ impl App {
             }
             r = r.push(
                 row::with_capacity(2)
-                    .push(tinted("hylla:branch", 13, look.dim))
+                    .push(tinted("stowfold:branch", 13, look.dim))
                     .push(small(s).class(dim).width(Length::Shrink))
                     .spacing(5)
                     .align_y(Vertical::Center),
@@ -1165,7 +1165,7 @@ impl App {
             widget::scrollable::horizontal(container(area).width(width)).width(Length::Fill).height(56.0).into()
         };
         let title = row::with_capacity(2)
-            .push(tinted("hylla:shelf", 20, look.accent_text))
+            .push(tinted("stowfold:shelf", 20, look.accent_text))
             .push(
                 column::with_capacity(2)
                     .push(text::heading(tr("Hyllan", "The shelf")))

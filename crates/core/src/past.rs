@@ -12,7 +12,7 @@
 //! directories (`SCM_RIGHTS`): the caller's home in each snapshot, in the
 //! same order. They are read-only, and their files are only as open as the
 //! caller's rights make them. Without the helper there are no earlier
-//! versions, and Hylla says nothing about them.
+//! versions, and Stowfold says nothing about them.
 
 use std::collections::HashMap;
 use std::io::{self, IoSliceMut, Read};
@@ -32,7 +32,7 @@ const SOCKET: &str = "/run/ai-history.sock";
 const MOST: usize = 253;
 
 fn socket() -> PathBuf {
-    std::env::var_os("HYLLA_HISTORY_SOCKET").map_or_else(|| SOCKET.into(), PathBuf::from)
+    std::env::var_os("STOWFOLD_HISTORY_SOCKET").map_or_else(|| SOCKET.into(), PathBuf::from)
 }
 
 /// Whether this computer has the helper.
@@ -234,7 +234,7 @@ pub fn dated(name: &str, t: SystemTime) -> String {
 /// Copies for looking at in other programs, which cannot be handed what is
 /// open here. Those from earlier are taken away.
 pub fn lend(from: &Path, name: &str) -> io::Result<PathBuf> {
-    lend_in(&crate::config::cache_home().join("hylla/tidigare"), from, name)
+    lend_in(&crate::config::cache_home().join("stowfold/tidigare"), from, name)
 }
 
 fn lend_in(all: &Path, from: &Path, name: &str) -> io::Result<PathBuf> {

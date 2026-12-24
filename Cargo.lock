@@ -2171,11 +2171,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "hylla"
-version = "0.3.0"
+name = "stowfold"
+version = "0.4.0"
 dependencies = [
  "futures",
- "hylla-core",
+ "stowfold-core",
  "image",
  "libcosmic",
  "notify 9.0.1",
@@ -2187,8 +2187,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "hylla-core"
-version = "0.3.0"
+name = "stowfold-core"
+version = "0.4.0"
 dependencies = [
  "bzip2",
  "flate2",

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Bygger ett deb-paket av Hylla i target/deb. Paketet går att installera där
+# Bygger ett deb-paket av Stowfold i target/deb. Paketet går att installera där
 # glibc är minst lika nytt som här: bygg på Ubuntu 24.04 för Pop!_OS och
 # Ubuntu 24.04, Debian 13 och nyare.
 #
@@ -19,15 +19,15 @@ cargo build --release --locked
 
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
-root=$work/hylla
-install -Dm755 target/release/hylla "$root/usr/bin/hylla"
-install -Dm644 -t "$root/usr/share/applications" data/se.hylla.Hylla.desktop
-install -Dm644 -t "$root/usr/share/metainfo" data/se.hylla.Hylla.metainfo.xml
-install -Dm644 -t "$root/usr/share/icons/hicolor/scalable/apps" data/se.hylla.Hylla.svg
-install -Dm644 -t "$root/usr/share/icons/hicolor/symbolic/apps" data/se.hylla.Hylla-symbolic.svg
+root=$work/stowfold
+install -Dm755 target/release/stowfold "$root/usr/bin/stowfold"
+install -Dm644 -t "$root/usr/share/applications" data/io.github.felixarvid2.Stowfold.desktop
+install -Dm644 -t "$root/usr/share/metainfo" data/io.github.felixarvid2.Stowfold.metainfo.xml
+install -Dm644 -t "$root/usr/share/icons/hicolor/scalable/apps" data/io.github.felixarvid2.Stowfold.svg
+install -Dm644 -t "$root/usr/share/icons/hicolor/symbolic/apps" data/io.github.felixarvid2.Stowfold-symbolic.svg
 cat > "$work/copyright" <<'EOF'
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
-Upstream-Name: Hylla
+Upstream-Name: Stowfold
 Source: https://github.com/felixarvid2/Linux-file-manager
 
 Files: *
@@ -36,22 +36,22 @@ License: GPL-3.0-or-later
  On Debian systems, the full text of the GNU General Public License version 3
  can be found in the file /usr/share/common-licenses/GPL-3.
 EOF
-install -Dm644 "$work/copyright" "$root/usr/share/doc/hylla/copyright"
+install -Dm644 "$work/copyright" "$root/usr/share/doc/stowfold/copyright"
 maintainer='felixarvid2 <felixarvid2@users.noreply.github.com>'
-printf 'hylla (%s) stable; urgency=medium\n\n  * %s\n\n -- %s  %s\n' "$version" \
+printf 'stowfold (%s) stable; urgency=medium\n\n  * %s\n\n -- %s  %s\n' "$version" \
     'See https://github.com/felixarvid2/Linux-file-manager/releases' "$maintainer" \
     "$(LC_ALL=C date -uRd "@$SOURCE_DATE_EPOCH")" | gzip -9n > "$work/changelog.gz"
-install -Dm644 -t "$root/usr/share/doc/hylla" "$work/changelog.gz"
+install -Dm644 -t "$root/usr/share/doc/stowfold" "$work/changelog.gz"
 
 # Det som länkas in, med de versioner som krävs
 mkdir "$work/debian"
-printf 'Source: hylla\n\nPackage: hylla\nArchitecture: any\n' > "$work/debian/control"
-depends=$(cd "$work" && dpkg-shlibdeps -O "$root/usr/bin/hylla" | sed -n 's/^shlibs:Depends=//p')
+printf 'Source: stowfold\n\nPackage: stowfold\nArchitecture: any\n' > "$work/debian/control"
+depends=$(cd "$work" && dpkg-shlibdeps -O "$root/usr/bin/stowfold" | sed -n 's/^shlibs:Depends=//p')
 
 mkdir "$root/DEBIAN"
 # Wayland öppnas först när programmet startar, så shlibdeps ser det inte
 cat > "$root/DEBIAN/control" <<EOF
-Package: hylla
+Package: stowfold
 Version: $version
 Architecture: $arch
 Maintainer: $maintainer
@@ -59,6 +59,8 @@ Installed-Size: $(du -sk --apparent-size "$root/usr" | cut -f1)
 Depends: $depends, libwayland-client0
 Recommends: libegl1, libvulkan1, mesa-vulkan-drivers, xdg-utils, udisks2, ffmpeg, poppler-utils
 Suggests: git, libarchive-tools
+Conflicts: hylla
+Replaces: hylla
 Section: utils
 Priority: optional
 Homepage: https://github.com/felixarvid2/Linux-file-manager
@@ -70,6 +72,6 @@ EOF
 (cd "$root" && find usr -type f -print0 | sort -z | xargs -0 md5sum > DEBIAN/md5sums)
 
 mkdir -p target/deb
-deb=target/deb/hylla_${version}_$arch.deb
+deb=target/deb/stowfold_${version}_$arch.deb
 dpkg-deb --root-owner-group -Zxz --build "$root" "$deb"
 (cd target/deb && sha256sum "$(basename "$deb")" | tee "$(basename "$deb").sha256")

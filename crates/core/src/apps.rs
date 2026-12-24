@@ -282,7 +282,7 @@ pub fn note_recent(path: &Path, mime: &str) {
     let now = jiff::Timestamp::now().strftime("%Y-%m-%dT%H:%M:%SZ").to_string();
     let text = fs::read_to_string(&file).unwrap_or_default();
     if let Some(new) = with_recent(&text, &uri::encode(path), mime, &now) {
-        let tmp = file.with_extension(format!("hylla{}", std::process::id()));
+        let tmp = file.with_extension(format!("stowfold{}", std::process::id()));
         let ok = fs::File::create(&tmp).and_then(|mut f| f.write_all(new.as_bytes())).is_ok();
         if !ok || fs::rename(&tmp, &file).is_err() {
             let _ = fs::remove_file(&tmp);
@@ -295,7 +295,7 @@ fn with_recent(text: &str, uri: &str, mime: &str, now: &str) -> Option<String> {
     let entry = format!(
         "  <bookmark href=\"{uri}\" added=\"{now}\" modified=\"{now}\" visited=\"{now}\">\n    <info>\n      \
          <metadata owner=\"http://freedesktop.org\">\n        <mime:mime-type type=\"{mime}\"/>\n        \
-         <bookmark:applications>\n          <bookmark:application name=\"Hylla\" exec=\"&apos;hylla %u&apos;\" \
+         <bookmark:applications>\n          <bookmark:application name=\"Stowfold\" exec=\"&apos;stowfold %u&apos;\" \
          modified=\"{now}\" count=\"1\"/>\n        </bookmark:applications>\n      </metadata>\n    </info>\n  </bookmark>\n"
     );
     if text.trim().is_empty() {

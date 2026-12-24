@@ -14,7 +14,7 @@ use crate::ask::Given;
 use crate::ops::{self, Outcome, Progress};
 use crate::{config, items, kind, tags, tr};
 
-const FENCE: &str = "```hylla";
+const FENCE: &str = "```stowfold";
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Step {
@@ -360,14 +360,16 @@ mod tests {
 
     #[test]
     fn the_suggestion_is_not_read_aloud() {
-        let a = "Så här.\n\n```hylla\n{\"steps\": []}\n```\n";
+        let a = "Så här.\n\n```stowfold\n{\"steps\": []}\n```\n";
         assert_eq!(readable(a), "Så här.");
         assert_eq!(readable("Så här.\n``"), "Så här.");
-        assert_eq!(readable("Så här.\n```hy"), "Så här.");
+        assert_eq!(readable("Så här.\n```st"), "Så här.");
         assert_eq!(readable("Kod:\n```sh\nls\n```"), "Kod:\n```sh\nls\n```");
-        assert_eq!(readable("Kod:\n```s"), "Kod:\n```s");
+        // Could still become either, and then it is not ours
+        assert_eq!(readable("Kod:\n```s"), "Kod:");
+        assert_eq!(readable("Kod:\n```sh"), "Kod:\n```sh");
         assert_eq!(find(a), Some("{\"steps\": []}"));
-        assert_eq!(find("```hylla\n{}"), Some("{}"));
+        assert_eq!(find("```stowfold\n{}"), Some("{}"));
         assert_eq!(find("```json\n{}\n```"), None);
     }
 

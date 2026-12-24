@@ -1,6 +1,6 @@
 [package]
-name = "hylla-core"
-description = "The engine of the file manager Hylla: everything that is not user interface"
+name = "stowfold-core"
+description = "The engine of the file manager Stowfold: everything that is not user interface"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

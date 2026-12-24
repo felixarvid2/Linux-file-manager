@@ -11,8 +11,8 @@ use cosmic::iced::alignment::Vertical;
 use cosmic::iced::keyboard::key::Named;
 use cosmic::iced::{Color, Length};
 use cosmic::widget::{Id, button, column, container, row, text_input};
-use hylla_core::entry::{Entry, natural_cmp};
-use hylla_core::{config, fuzzy, search, tr};
+use stowfold_core::entry::{Entry, natural_cmp};
+use stowfold_core::{config, fuzzy, search, tr};
 
 use crate::agent::AgentMessage;
 use crate::app::{App, Message, Overlay, Task, blocking};
@@ -61,7 +61,7 @@ fn input_id() -> Id {
 
 const SHOWN: usize = 9;
 
-pub use hylla_core::config::short as tilde;
+pub use stowfold_core::config::short as tilde;
 
 fn untilde(s: &str) -> PathBuf {
     match s.strip_prefix('~') {
@@ -75,10 +75,10 @@ fn untilde(s: &str) -> PathBuf {
 fn complete(query: &str) -> Vec<Entry> {
     let (dir, start) = query.rsplit_once('/').map_or((query, ""), |(d, s)| (d, s));
     let dir = untilde(if dir.is_empty() { "/" } else { dir });
-    let mut v: Vec<Entry> = hylla_core::entry::read_dir(&dir, false).unwrap_or_default();
+    let mut v: Vec<Entry> = stowfold_core::entry::read_dir(&dir, false).unwrap_or_default();
     let low = start.to_lowercase();
     v.retain(|e| e.name.to_lowercase().starts_with(&low) && (!e.hidden || start.starts_with('.')));
-    hylla_core::entry::sort(&mut v, hylla_core::entry::Sort { folders_first: true, ..Default::default() });
+    stowfold_core::entry::sort(&mut v, stowfold_core::entry::Sort { folders_first: true, ..Default::default() });
     v.truncate(60);
     v
 }
@@ -403,7 +403,7 @@ mod tests {
 
     #[test]
     fn completes_paths() {
-        let d = std::env::temp_dir().join(format!("hylla-palett-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("stowfold-palett-{}", std::process::id()));
         for n in ["Bilder", "bild.png", ".bi", "Annat"] {
             std::fs::create_dir_all(d.join(n)).unwrap();
         }

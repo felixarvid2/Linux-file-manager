@@ -6,9 +6,9 @@ use cosmic::Element;
 use cosmic::iced::alignment::Vertical;
 use cosmic::iced::{Color, Length, Padding, Point};
 use cosmic::widget::{self, button, column, container, row, text};
-use hylla_core::config::View;
-use hylla_core::entry::SortBy;
-use hylla_core::{Kind, apps, archive, tags, tr};
+use stowfold_core::config::View;
+use stowfold_core::entry::SortBy;
+use stowfold_core::{Kind, apps, archive, tags, tr};
 
 use crate::app::{App, Message};
 use crate::art;
@@ -102,7 +102,7 @@ impl App {
                 v.push(Item::Cmd(Cmd::OpenOther));
             }
         } else if chosen.iter().all(|e| !e.is_dir()) {
-            let mime = hylla_core::mime(&chosen[0].path, chosen[0].kind);
+            let mime = stowfold_core::mime(&chosen[0].path, chosen[0].kind);
             let files: Vec<PathBuf> = chosen.iter().map(|e| e.path.clone()).collect();
             for a in apps::for_mime(&self.apps, &self.defaults, &mime).into_iter().take(3) {
                 if let Some(i) = self.apps.iter().position(|x| x.id == a.id) {
@@ -224,9 +224,9 @@ impl App {
                 v.push(Item::Other {
                     label: tr("Egen vy för den här mappen", "Own view for this folder").into(),
                     icon: Icon::Sign(match tab.view {
-                        View::Grid => "hylla:grid",
-                        View::List => "hylla:list",
-                        View::Columns => "hylla:columns",
+                        View::Grid => "stowfold:grid",
+                        View::List => "stowfold:list",
+                        View::Columns => "stowfold:columns",
                     }),
                     on: Some(own),
                     message: Message::RememberView(!own),
